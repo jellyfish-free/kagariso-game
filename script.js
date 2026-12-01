@@ -494,7 +494,7 @@ function ghRender(){
  if(potKey!==ghPotKey){ghPotKey=potKey;$('#gh-pots').innerHTML=Array.from({length:5},(_,i)=>{
   const flower=ready?c.pots[i]:null, src=flower?`plant${ghFlowers[flower.id.replace('GH_FLOWER_','')]}.webp`:growing?phase:state==='planted'?'plant3.webp':'plantEmpty.webp';
   const label=flower?`${ghName(flower.id)} ×${flower.quantity}本`:state==='empty'?'空き':growing?'育成中':'種まき済み';
-  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.1" alt=""><span>${safe(label)}</span></div>`;
+  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.3" alt=""><span>${safe(label)}</span></div>`;
  }).join('');}
  $('#gh-can').innerHTML=ghData.canColor?`<img src="${ghDir}jouro${ghData.canColor}.webp" alt="じょうろ">${({B:'青',G:'緑',R:'赤',Y:'黄'})[ghData.canColor]}のじょうろ`:'じょうろを受け取っていません';
  $('#gh-owned').textContent=`種：${ghQuantity('LENT_SEED')}袋　腐葉土：${ghQuantity('S0047')}個　肥料：${ghQuantity('GH_FERTILIZER')}個`;
@@ -616,6 +616,9 @@ $('#lent-chat-send').addEventListener('click',handler(async()=>{
 }));
 $('#lent-wake').addEventListener('click',handler(async()=>{if(lentBusy)return;lentBusy=true;try{const data=await api('/lent/wake','POST',{});renderLent(data.profile);$('#lent-message').textContent='商人が目を覚ました。';$('#lent-message').classList.remove('hidden');}finally{lentBusy=false;}}));
 $('#moon-back-hall').addEventListener('click',handler(openHall));
+for(const selector of ['#workshop-enter-moon','#clothing-enter-moon']){
+ $(selector).addEventListener('click',handler(async()=>{if(clothBusy||lentBusy)return;await openMoonDoor();}));
+}
 $('#moon-enter-clothing').addEventListener('click',handler(async()=>{if(lentBusy||clothBusy)return;const data=await api('/clothing/unlock');if(!data.unlocked){toast('温室で花を収穫すると服飾が解放されます。');return;}show('clothing');await openClothingRecipes();}));
 async function openHall(){const data=await api('/hall');resident=data.resident;$('#user-name').textContent=resident.name;$('#user-bar').classList.remove('hidden');
   hallBuildLevel=data.build?.level||1;
