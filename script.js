@@ -353,7 +353,7 @@ const applyCaveStoryVisual=(storyId,phase,index,preCount,postCount)=>{
 };
 const stateText=(npc)=>npc.state.locationLabel;
 // v0.16.1: server state is authoritative; replay never modifies the record.
-let forestState=null,forestReplay=false,forestFinishing=false,forestNoticeKey='';
+let forestState=null,forestReplay=false,forestFinishing=false;
 const updateForestHall=forest=>{
  forestState=forest;const ready=Boolean(forest?.unlocked&&forest?.seen&&forest?.eligible);
  $('#forest-door-hint').textContent=ready?'森へ':'🔒';
@@ -494,7 +494,7 @@ function ghRender(){
  if(potKey!==ghPotKey){ghPotKey=potKey;$('#gh-pots').innerHTML=Array.from({length:5},(_,i)=>{
   const flower=ready?c.pots[i]:null, src=flower?`plant${ghFlowers[flower.id.replace('GH_FLOWER_','')]}.webp`:growing?phase:state==='planted'?'plant3.webp':'plantEmpty.webp';
   const label=flower?`${ghName(flower.id)} ×${flower.quantity}本`:state==='empty'?'空き':growing?'育成中':'種まき済み';
-  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.4" alt=""><span>${safe(label)}</span></div>`;
+  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.5" alt=""><span>${safe(label)}</span></div>`;
  }).join('');}
  $('#gh-can').innerHTML=ghData.canColor?`<img src="${ghDir}jouro${ghData.canColor}.webp" alt="じょうろ">${({B:'青',G:'緑',R:'赤',Y:'黄'})[ghData.canColor]}のじょうろ`:'じょうろを受け取っていません';
  $('#gh-owned').textContent=`種：${ghQuantity('LENT_SEED')}袋　腐葉土：${ghQuantity('S0047')}個　肥料：${ghQuantity('GH_FERTILIZER')}個`;
@@ -2427,33 +2427,6 @@ async function checkGameNotifications(){
     if(hallBuildLevel!==data.build.level){hallBuildLevel=data.build.level;updateHallBackground();updateConversationBackground();}
     if(activePage==='hall'&&!buildBusy&&(String(data.build.questId||'')!==buildQuestKey||(data.build.progress??0)!==buildLastProgress||(data.build.completedAt??null)!==buildLastCompletedAt||(data.build.active&&$('#hall-build').classList.contains('hidden')))&&!$('#hall-build').contains(document.activeElement)){renderHallBuild(await api('/build/lounge'));}
   }
-  // v0.18.7.1: 月の扉は住人全員の共同達成。解放時刻ごとに本人の端末に一度知らせる。
-  // 通知履歴は住人ID別で管理し、既存の贈り物・探索通知を妨げない。
-  if(data.moon?.unlockedAt){
-    const moonKey=`kagariso-moon-unlocked-v0.18.7.1:${id}`;
-    if(localStorage.getItem(moonKey)!==data.moon.unlockedAt){
-      localStorage.setItem(moonKey,data.moon.unlockedAt);
-      pushGameNotice('誰かが料理50種類を完成させた！ ホールの月の扉が開いたようです。',openMoonDoor,'話を聞く','あとで行く');
-      if(activePage==='hall'){
-        moonDoorUnlocked=true;
-        positionHallCaveDoor();
-        const moonCard=$('#doors').querySelector('[data-door-card="moon"]');
-        if(moonCard){moonCard.querySelector('.tag')?.remove(); const name=moonCard.querySelector('.door-card-copy strong'); if(name)name.textContent='商店';
-          if(!moonCard.querySelector('[data-door="moon"]')){
-            const b=document.createElement('button');b.type='button';b.className='secondary small';b.dataset.door='moon';b.textContent='商店へ';b.addEventListener('click',handler(openMoonDoor));moonCard.append(b);
-          }
-        }
-      }
-    }
-  }
-  // 共同納品達成を住人ごと・端末ごとに一度通知する。
-  if(data.lentFlower?.completedAt && prefs.cave){
-    const flowerKey=`kagariso-lent-flower-completed:${id}`;
-    if(localStorage.getItem(flowerKey)!==data.lentFlower.completedAt){
-      pushGameNotice('逆さに咲く花の共同納品が完了しました！ 商人があなたを待っています。',openMoonDoor,'商人に会いに行く','あとで行く');
-      localStorage.setItem(flowerKey,data.lentFlower.completedAt);
-    }
-  }
   // 温室の収穫可能通知：住人本人の栽培1回につき1度。
   if(data.greenhouse?.readyCycleId&&prefs.greenhouse){
     const ghNoticeKey=`kagariso-gh-ready:${id}`;
@@ -2462,14 +2435,6 @@ async function checkGameNotifications(){
       localStorage.setItem(ghNoticeKey,data.greenhouse.readyCycleId);
     }
   }
-  if(data.forest?.unlocked&&data.forest.eligible&&!data.forest.seen){
-    if(activePage==='hall'){updateForestHall(data.forest);showForestEvent(false);}
-    else if(!['forest-event','forest'].includes(activePage)&&prefs.cave){
-      const k=id+':'+data.forest.unlockedAt;
-      if(forestNoticeKey!==k){forestNoticeKey=k;pushGameNotice('ホールで何かが起きたようです。黄色い獣が、白い扉の前で何かを見つけたようです。',openHall,'ホールへ戻る','探索を続ける');}
-    }
-  }
-
   for(const kind of ['npc','resident']){
    const fresh=data[kind].filter(g=>!known.has(kind+':'+g.id));
    for(const g of fresh)known.add(kind+':'+g.id);
@@ -2607,7 +2572,7 @@ bind('#build-editor-save',async()=>{const q=buildEditorQuest();if(!q||q.complete
 
 // v0.15.10: 読み取り専用の探索分析。設定値と過去の実績は区別する。
 let statsData=null,statsSeq=0;
-// v1.0.4: ダッシュボードは手動集計。初期期間は日本時間の今日を含む3日間。
+// v1.0.5: ダッシュボードは手動集計。初期期間は日本時間の今日を含む3日間。
 const statsPrefixes=['overview','stats','activity'];
 let dashboardBusy=false,dashboardOpening=false;
 const dashboardDates=(now=Date.now())=>({from:new Date(now+9*3600000-2*86400000).toISOString().slice(0,10),to:new Date(now+9*3600000).toISOString().slice(0,10)});
