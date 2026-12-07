@@ -53,7 +53,7 @@ let moonDoorUnlocked=false;
 let greenhouseUnlocked=false;
 let seaState=null;
 const FOREST_COMMON=new Set(["C026","C002","S0005","S0007","C028"]);
-const MATERIALS=[...(window.KAGARISO_MATERIALS||[]),...FOREST_MATERIALS,...SEA_ITEMS,...(window.KAGARISO_GREENHOUSE?.items||[])].map(m=>['S0039','S0040'].includes(m.id)?{...m,rarity:5}:m);
+const MATERIALS=[...(window.KAGARISO_MATERIALS||[]),...FOREST_MATERIALS,...SEA_ITEMS,...(window.KAGARISO_GREENHOUSE?.items||[])].map(m=>['S0039','S0040'].includes(m.id)?{...m,rarity:5}:m.id.startsWith('GH_CAN_')?{...m,description:'繰り返し使えるじょうろ。商人と交換できる。'}:m);
 const materialById=id=>MATERIALS.find(m=>m.id===id);
 const matIcon=(id)=>{const m=materialById(id);return m?`<img class="material-thumb" src="${safe(m.image)}" alt="" loading="lazy" onerror="this.style.display='none'">`:'';};
 
@@ -461,6 +461,7 @@ function renderLent(p){
   $('#lent-flower-donate').disabled=lentBusy||!p.canRespond||quest.owned<1||quest.remaining<1;
   $('#lent-flower-qty').disabled=lentBusy||!p.canRespond||quest.owned<1||quest.remaining<1;
  }
+ renderLentCan(p);
  ghRenderShop(p);
  const box=$('#lent-offers');box.replaceChildren();
  if(!received)return;
@@ -476,6 +477,24 @@ function renderLent(p){
   left.append(strong,desc);row.append(left,button);box.append(row);
  }
 }
+// v1.0.6: watering-can exchange. Retain operation id on network error to prevent double penalties.
+let lentCanPending=null;
+function renderLentCan(p){
+ const can=p.wateringCan,section=$('#lent-can-exchange');section.classList.toggle('hidden',!can||p.hearts<3);
+ if(!can)return;
+ const name=({B:'青',G:'緑',R:'赤',Y:'黄'})[can.color];
+ $('#lent-can-current').textContent=`現在のジョウロ：${name}`;
+ $('#lent-can-line').textContent=can.used?'今週は交換済み。':'「交換？は～....仕方ないな、今持ってるの出せよ。替えてやるから。」';
+ $('#lent-can-button').disabled=!p.canTrade||lentBusy;
+}
+$('#lent-can-button').onclick=handler(async()=>{
+ if(lentBusy||!lentCurrentProfile?.wateringCan)return;
+ const can=lentCurrentProfile.wateringCan;
+ if(!lentCanPending||lentCanPending.token!==token){if(!confirm(can.used?'もう一度交換を頼みますか？':'現在のジョウロを別の色に交換しますか？'))return;lentCanPending={token,id:crypto.randomUUID()};}
+ lentBusy=true;$('#lent-can-button').disabled=true;
+ try{const result=await api('/lent/watering-can','POST',{operationId:lentCanPending.id});lentCanPending=null;lentBusy=false;renderLent(result.profile);$('#lent-message').textContent=result.message;$('#lent-message').style.whiteSpace='pre-line';$('#lent-message').classList.remove('hidden');$('#lent-can-line').textContent=result.message;}
+ finally{lentBusy=false;$('#lent-can-button').disabled=!lentCurrentProfile?.canTrade;}
+});
 // 温室：画面の時計は表示専用。実際の完了判定はWorkerが行う。
 const GH=window.KAGARISO_GREENHOUSE;
 const ghDir='images/greenhouse/growing/';
@@ -494,7 +513,7 @@ function ghRender(){
  if(potKey!==ghPotKey){ghPotKey=potKey;$('#gh-pots').innerHTML=Array.from({length:5},(_,i)=>{
   const flower=ready?c.pots[i]:null, src=flower?`plant${ghFlowers[flower.id.replace('GH_FLOWER_','')]}.webp`:growing?phase:state==='planted'?'plant3.webp':'plantEmpty.webp';
   const label=flower?`${ghName(flower.id)} ×${flower.quantity}本`:state==='empty'?'空き':growing?'育成中':'種まき済み';
-  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.5" alt=""><span>${safe(label)}</span></div>`;
+  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.6" alt=""><span>${safe(label)}</span></div>`;
  }).join('');}
  $('#gh-can').innerHTML=ghData.canColor?`<img src="${ghDir}jouro${ghData.canColor}.webp" alt="じょうろ">${({B:'青',G:'緑',R:'赤',Y:'黄'})[ghData.canColor]}のじょうろ`:'じょうろを受け取っていません';
  $('#gh-owned').textContent=`種：${ghQuantity('LENT_SEED')}袋　腐葉土：${ghQuantity('S0047')}個　肥料：${ghQuantity('GH_FERTILIZER')}個`;
@@ -955,8 +974,9 @@ async function openMaterialCatalog(){
  ]);
  const discovered=new Set(discovery.ids||[]);
  const forestReady=Boolean(forestState?.unlocked&&forestState?.seen&&forestState?.eligible);
- const materials=MATERIALS.filter(m=>(!window.KAGARISO_GREENHOUSE.items.some(x=>x.id===m.id)||greenhouseUnlocked||discovered.has(m.id))&&(m.source!=='森'||forestReady||discovered.has(m.id))&&(m.source!=='海'||Boolean(seaState?.unlocked&&seaState?.eligible)||discovered.has(m.id))).map(m=>({id:m.id,name:m.name,image:m.image,rarity:m.rarity,
+ const materials=MATERIALS.filter(m=>!m.id.startsWith('GH_CAN_')).filter(m=>(!window.KAGARISO_GREENHOUSE.items.some(x=>x.id===m.id)||greenhouseUnlocked||discovered.has(m.id))&&(m.source!=='森'||forestReady||discovered.has(m.id))&&(m.source!=='海'||Boolean(seaState?.unlocked&&seaState?.eligible)||discovered.has(m.id))).map(m=>({id:m.id,name:m.name,image:m.image,rarity:m.rarity,
    category:m.category,description:m.description,kind:'material',source:m.source||'洞窟',found:discovered.has(m.id)}));
+ const cans=MATERIALS.filter(m=>m.id.startsWith('GH_CAN_')&&(greenhouseUnlocked||discovered.has(m.id))).map(m=>({...m,kind:'other',source:'商人との交換',description:'繰り返し使えるじょうろ。商人と交換できる。',found:discovered.has(m.id)}));
  const events=(eventData.items||[]).map(e=>({id:e.id,name:e.name,image:e.image,description:e.description,
    kind:'event',source:e.source||'その他',found:true}));
  // 実際に「受け取った」プレゼントのみ。準備中や未受取は図鑑に出さない。
@@ -974,10 +994,10 @@ async function openMaterialCatalog(){
  const giftTotal=Math.max(gifts.length,Number(giftStats.total)||0);
  const foundByNpc=new Map();gifts.forEach(g=>foundByNpc.set(g.source,(foundByNpc.get(g.source)||0)+1));
  const giftUnknown=(giftStats.byNpc||[{name:'黄色い獣',count:giftTotal}]).flatMap(({name,count})=>Array.from({length:Math.max(0,Number(count)-(foundByNpc.get(name)||0))},(_,n)=>({id:`gift-unknown-${name}-${n}`,name:'？？？？？',kind:'gift',source:name,found:false})));
- const entries=[...materials,...events,...gifts,...giftUnknown,...(createdData.items||[])].sort((a,b)=>sourceRank(a.source)-sourceRank(b.source));
+ const entries=[...materials,...cans,...events,...gifts,...giftUnknown,...(createdData.items||[])].sort((a,b)=>sourceRank(a.source)-sourceRank(b.source));
  const progress=$('#catalog-progress');
- progress.textContent=`素材：${materials.filter(m=>m.found).length} / ${materials.length} ｜ イベントアイテム：${events.length?events.length:"-"} ｜ プレゼント：${gifts.length}/${giftTotal} ｜ 作成済み：${(createdData.items||[]).filter(i=>i.found).length}/${(createdData.items||[]).length}種類`;
- const kindLabels={material:'素材',event:'イベントアイテム',gift:'プレゼント',crafted:'作製物',cooked:'作成済み',clothing:'服飾'};
+ progress.textContent=`素材：${materials.filter(m=>m.found).length} / ${materials.length} ｜ ジョウロ：${cans.filter(m=>m.found).length}/${cans.length} ｜ イベントアイテム：${events.length?events.length:"-"} ｜ プレゼント：${gifts.length}/${giftTotal} ｜ 作成済み：${(createdData.items||[]).filter(i=>i.found).length}/${(createdData.items||[]).length}種類`;
+ const kindLabels={material:'素材',event:'イベントアイテム',gift:'プレゼント',crafted:'作製物',cooked:'作成済み',clothing:'服飾',other:'園芸道具'};
  const render=()=>{
    const state=$('#catalog-filter').value;
    const rarity=catalogTab==='material'?$('#catalog-rarity').value:'all', query=$('#catalog-search').value.trim().toLowerCase();
@@ -996,7 +1016,7 @@ async function openMaterialCatalog(){
        :'<div class="material-missing-icon" aria-hidden="true">？</div>';
      const subtitle=found
        ?`${safe(kindLabels[item.kind]||item.kind)} · ${safe(forestReady&&item.kind==='material'&&FOREST_COMMON.has(item.id)?'洞窟・森':sourceLabel(item.source))}${item.kind==='material'?' · '+safe(item.category)+' · '+'★'.repeat(item.rarity):''}`
-       :item.kind==='gift'?'未入手のプレゼント':collectionKind(item)==='snack'?'未発見のおやつ':collectionKind(item)==='cooked'?'未発見の料理':collectionKind(item)==='clothing'?'未作成の服':'未発見素材';
+       :item.kind==='gift'?'未入手のプレゼント':collectionKind(item)==='snack'?'未発見のおやつ':collectionKind(item)==='cooked'?'未発見の料理':collectionKind(item)==='clothing'?'未作成の服':item.id.startsWith('GH_CAN_')?'未発見のジョウロ':'未発見素材';
      return `<article class="material-catalog-card ${found?'':'undiscovered'}"><div class="material-catalog-image">${thumb}</div><strong>${found?safe(item.name):'？？？？？'}</strong><div class="muted tiny">${subtitle}</div></article>`;
    }).join('')||'<p class="muted catalog-empty">該当する品はまだありません。</p>';
    collectionCards($('#material-catalog-grid'),selected);
@@ -2572,7 +2592,7 @@ bind('#build-editor-save',async()=>{const q=buildEditorQuest();if(!q||q.complete
 
 // v0.15.10: 読み取り専用の探索分析。設定値と過去の実績は区別する。
 let statsData=null,statsSeq=0;
-// v1.0.5: ダッシュボードは手動集計。初期期間は日本時間の今日を含む3日間。
+// v1.0.6: ダッシュボードは手動集計。初期期間は日本時間の今日を含む3日間。
 const statsPrefixes=['overview','stats','activity'];
 let dashboardBusy=false,dashboardOpening=false;
 const dashboardDates=(now=Date.now())=>({from:new Date(now+9*3600000-2*86400000).toISOString().slice(0,10),to:new Date(now+9*3600000).toISOString().slice(0,10)});
