@@ -2386,6 +2386,16 @@ function pushGameNotice(message,action,goLabel="確認する",closeLabel="閉じ
  if(action){const go=document.createElement('button');go.type='button';go.className='secondary small';go.textContent=goLabel;go.onclick=handler(async()=>{card.remove();await action();});actions.append(go);}
  actions.append(close);card.append(actions);stack.append(card);while(stack.children.length>4)stack.firstElementChild.remove();setTimeout(()=>card.remove(),15000);
 }
+const clothingNoticeSeen=new Set();
+function showClothingUpdateNotice(){
+ if(!resident?.id||!token||activePage!=='hall'||document.hidden||document.querySelector('dialog[open]')||$('#game-notifications').children.length>=4)return;
+ const key=notificationKey()+':clothing:suit0013-0036';
+ if(clothingNoticeSeen.has(key))return;
+ try{if(localStorage.getItem(key)==='1')return;}catch{}
+ pushGameNotice('服のアップデートが完了しました');
+ clothingNoticeSeen.add(key);
+ try{localStorage.setItem(key,'1');}catch{}
+}
 let noticeBusy=false;
 async function checkGameNotifications(){
  if(!token||!resident||document.hidden||noticeBusy||['auth','recovery','admin-login','admin-editor',''].includes(activePage))return;
@@ -2428,6 +2438,7 @@ async function checkGameNotifications(){
   if(freshRed.length&&prefs.npc&&activePage!=='npc-gifts')pushGameNotice('赤色の獣から贈り物が届きました！',()=>openNpcGifts('pyoro'));
   // 未受取のIDだけ保持。受け取り済みを削除した後に同じIDが再登場することはない。
   localStorage.setItem(key,JSON.stringify(['npc','resident','pyoro'].flatMap(kind=>(data[kind]||[]).map(g=>kind+':'+g.id))));
+  if(token===session&&resident?.id===id)showClothingUpdateNotice();
  }finally{noticeBusy=false;}
 }
 const openNoticeSettings=()=>{const prefs=notificationPrefs();for(const kind of ['npc','resident','cave','greenhouse'])$('#notify-'+kind).checked=prefs[kind];$('#notification-settings').showModal();};
