@@ -13,25 +13,25 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="神狩荘">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=1.0.12">
-  <link rel="stylesheet" href="data/word-ui.css?v=1.0.12">
-  <link rel="stylesheet" href="data/cave-map.css?v=1.0.12">
-  <link rel="stylesheet" href="data/diary.css?v=1.0.12">
-  <link rel="stylesheet" href="data/notifications.css?v=1.0.12">
-  <link rel="stylesheet" href="data/material-rates.css?v=1.0.12">
-  <link rel="stylesheet" href="data/quest-editor.css?v=1.0.12">
-  <link rel="stylesheet" href="data/mobile-header.css?v=1.0.12">
-  <link rel="stylesheet" href="data/cave-statistics.css?v=1.0.12">
-  <link rel="stylesheet" href="data/forest.css?v=1.0.12">
-  <link rel="stylesheet" href="data/sea.css?v=1.0.12">
-  <link rel="stylesheet" href="data/cooking.css?v=1.0.12">
-  <link rel="stylesheet" href="data/cave-stills.css?v=1.0.12">
-  <script src="config.js?v=1.0.12" defer></script>
-  <script src="data/materials.js?v=1.0.12" defer></script>
-  <script src="data/gifts.js?v=1.0.12" defer></script>
-  <script src="data/npcs.js?v=1.0.12" defer></script>
-  <script src="data/visuals.js?v=1.0.12" defer></script>
-  <script src="data/hall-backgrounds.js?v=1.0.12" defer></script>
+  <link rel="stylesheet" href="style.css?v=1.0.13">
+  <link rel="stylesheet" href="data/word-ui.css?v=1.0.13">
+  <link rel="stylesheet" href="data/cave-map.css?v=1.0.13">
+  <link rel="stylesheet" href="data/diary.css?v=1.0.13">
+  <link rel="stylesheet" href="data/notifications.css?v=1.0.13">
+  <link rel="stylesheet" href="data/material-rates.css?v=1.0.13">
+  <link rel="stylesheet" href="data/quest-editor.css?v=1.0.13">
+  <link rel="stylesheet" href="data/mobile-header.css?v=1.0.13">
+  <link rel="stylesheet" href="data/cave-statistics.css?v=1.0.13">
+  <link rel="stylesheet" href="data/forest.css?v=1.0.13">
+  <link rel="stylesheet" href="data/sea.css?v=1.0.13">
+  <link rel="stylesheet" href="data/cooking.css?v=1.0.13">
+  <link rel="stylesheet" href="data/cave-stills.css?v=1.0.13">
+  <script src="config.js?v=1.0.13" defer></script>
+  <script src="data/materials.js?v=1.0.13" defer></script>
+  <script src="data/gifts.js?v=1.0.13" defer></script>
+  <script src="data/npcs.js?v=1.0.13" defer></script>
+  <script src="data/visuals.js?v=1.0.13" defer></script>
+  <script src="data/hall-backgrounds.js?v=1.0.13" defer></script>
   <style>
   /* v0.16.4.10 洞窟スチルの表示を上下まできれいに広げる */
   #cave-story-visual{overflow:hidden;}
@@ -76,6 +76,17 @@
 /* 思い出一覧：文字幅に合わせたボタン */
 #forest-memories-page .choice-list {display:flex;flex-direction:column;align-items:flex-start;gap:10px;}
 #forest-memories-page details button.secondary {width:fit-content;max-width:100%;min-width:0;align-self:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere;}
+
+#admin-resident-panel .ri-detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-top:24px;border-top:1px solid #8884;padding-top:14px}
+#admin-resident-panel #ri-meta{overflow-wrap:anywhere}
+#admin-resident-panel .ri-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+#admin-resident-panel .ri-tabs button{min-height:40px;white-space:normal}
+#admin-resident-panel button[aria-pressed="true"],#admin-resident-panel #ri-list button[aria-current="true"]{outline:2px solid currentColor;outline-offset:-2px}
+#admin-resident-panel .ri-record{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:10px 4px;border-bottom:1px solid #8884;overflow-wrap:anywhere}
+#admin-resident-panel .ri-record p{margin:3px 0}
+#admin-resident-panel #ri-list{max-height:380px;overflow-y:auto}
+#admin-resident-panel #ri-list button{width:100%;text-align:left;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:520px){#admin-resident-panel .ri-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}#admin-resident-panel .ri-detail-head button{width:100%}}
 </style>
   <style>
   /* v0.16.4.10 白い扉イベントのスチル差し替え */
@@ -111,11 +122,11 @@
     }
   }
 </style>
-  <script src="data/sea-items.js?v=1.0.12" defer></script>
-  <script src="data/greenhouse-data.js?v=1.0.12" defer></script>
-  <script src="script.js?v=1.0.12" defer></script>
-  <script src="data/cooking.js?v=1.0.12" defer></script>
-  <script src="data/sea-game.js?v=1.0.12" defer></script>
+  <script src="data/sea-items.js?v=1.0.13" defer></script>
+  <script src="data/greenhouse-data.js?v=1.0.13" defer></script>
+  <script src="script.js?v=1.0.13" defer></script>
+  <script src="data/cooking.js?v=1.0.13" defer></script>
+  <script src="data/sea-game.js?v=1.0.13" defer></script>
 <style>
  .admin-npc-selector{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0 18px;}
  .admin-npc-selector select{max-width:260px;min-width:160px;}
@@ -1074,7 +1085,7 @@
   <section id="admin-editor-page" class="page hidden">
     <button class="back" id="admin-editor-back" type="button">← ゲームへ戻る</button>
     <div class="panel"><div class="admin-editor-head"><div><h1>管理エディター</h1><p class="muted">管理者：<span id="admin-logged-name"></span> <span id="admin-current-context" class="hidden">／ 対象：<span id="admin-current-npc">黄色い獣</span></span></p></div><button class="secondary small" id="admin-logout">管理者ログアウト</button></div>
-<nav id="admin-category-nav" aria-label="管理メニュー"><button class="secondary" type="button" data-admin-category="stats" aria-pressed="false">ダッシュボード</button><button class="secondary" type="button" data-admin-category="npc" aria-pressed="false">NPC管理</button><button class="secondary" type="button" data-admin-category="lent" aria-pressed="false">商人管理</button><button class="secondary" type="button" data-admin-category="explore" aria-pressed="false">探索管理</button><button class="secondary" type="button" data-admin-category="quest" aria-pressed="false">共同クエスト</button><button class="secondary" type="button" data-admin-category="recipe" aria-pressed="false">レシピ管理</button><button class="secondary" type="button" data-admin-category="resident" aria-pressed="false">住人管理</button></nav><div class="admin-editor-switch" aria-label="管理項目"><button id="admin-show-stats" data-admin-group="stats" class="secondary small hidden" type="button" aria-pressed="false">分析</button><button id="admin-show-dialogue-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">会話</button><button id="admin-show-request-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">お願い</button><button id="admin-show-gift-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">返礼品</button><button id="admin-show-ai-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">プロフィール・AI人格</button><button id="admin-show-life" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">生活リズム</button><button id="admin-show-pyoro-foods" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">食事・おやつ</button><button id="admin-show-lent-settings" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">営業時間・画像</button><button id="admin-show-lent-offers" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">交換品</button><button id="admin-show-lent-affinity" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">親密度・ジョウロ</button><button id="admin-show-lent-dialogue" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">台詞・AI人格</button><button id="admin-show-material-editor" data-admin-group="explore" class="secondary small hidden" type="button" aria-pressed="false">洞窟・森の素材</button><button id="admin-show-sea-editor" data-admin-group="explore" class="secondary small hidden" type="button" aria-pressed="false">海・釣り</button><button id="admin-show-quest-editor" data-admin-group="quest" class="secondary small hidden" type="button" aria-pressed="false">ホール・自室拡張</button><button id="admin-show-cooking" data-admin-group="recipe" class="secondary small hidden" type="button" aria-pressed="false">料理</button><button id="admin-show-gh-recipes" data-admin-group="recipe" class="secondary small hidden" type="button" aria-pressed="false">温室・交換</button><button id="admin-show-clothing" data-admin-group="recipe" class="secondary small hidden" type="button" aria-pressed="false">服飾</button><button id="admin-show-recovery" data-admin-group="resident" class="secondary small hidden" type="button" aria-pressed="false">復旧コード</button></div><div class="admin-npc-selector hidden" id="admin-npc-selector"><label for="admin-npc-target">管理するNPC</label><select id="admin-npc-target"><option value="paper">黄色い獣（paper）</option><option value="pyoro">赤色の獣（pyoro）</option></select></div><p id="admin-nav-status" role="status" class="muted"></p>
+<nav id="admin-category-nav" aria-label="管理メニュー"><button class="secondary" type="button" data-admin-category="stats" aria-pressed="false">ダッシュボード</button><button class="secondary" type="button" data-admin-category="npc" aria-pressed="false">NPC管理</button><button class="secondary" type="button" data-admin-category="lent" aria-pressed="false">商人管理</button><button class="secondary" type="button" data-admin-category="explore" aria-pressed="false">探索管理</button><button class="secondary" type="button" data-admin-category="quest" aria-pressed="false">共同クエスト</button><button class="secondary" type="button" data-admin-category="recipe" aria-pressed="false">レシピ管理</button><button class="secondary" type="button" data-admin-category="resident" aria-pressed="false">住人管理</button></nav><div class="admin-editor-switch" aria-label="管理項目"><button id="admin-show-stats" data-admin-group="stats" class="secondary small hidden" type="button" aria-pressed="false">分析</button><button id="admin-show-dialogue-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">会話</button><button id="admin-show-request-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">お願い</button><button id="admin-show-gift-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">返礼品</button><button id="admin-show-ai-editor" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">プロフィール・AI人格</button><button id="admin-show-life" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">生活リズム</button><button id="admin-show-pyoro-foods" data-admin-group="npc" class="secondary small hidden" type="button" aria-pressed="false">食事・おやつ</button><button id="admin-show-lent-settings" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">営業時間・画像</button><button id="admin-show-lent-offers" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">交換品</button><button id="admin-show-lent-affinity" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">親密度・ジョウロ</button><button id="admin-show-lent-dialogue" data-admin-group="lent" class="secondary small hidden" type="button" aria-pressed="false">台詞・AI人格</button><button id="admin-show-material-editor" data-admin-group="explore" class="secondary small hidden" type="button" aria-pressed="false">洞窟・森の素材</button><button id="admin-show-sea-editor" data-admin-group="explore" class="secondary small hidden" type="button" aria-pressed="false">海・釣り</button><button id="admin-show-quest-editor" data-admin-group="quest" class="secondary small hidden" type="button" aria-pressed="false">ホール・自室拡張</button><button id="admin-show-cooking" data-admin-group="recipe" class="secondary small hidden" type="button" aria-pressed="false">料理</button><button id="admin-show-gh-recipes" data-admin-group="recipe" class="secondary small hidden" type="button" aria-pressed="false">温室・交換</button><button id="admin-show-clothing" data-admin-group="recipe" class="secondary small hidden" type="button" aria-pressed="false">服飾</button><button id="admin-show-resident-inspect" data-admin-group="resident" class="secondary small hidden" type="button" aria-pressed="false">住人一覧・詳細</button><button id="admin-show-recovery" data-admin-group="resident" class="secondary small hidden" type="button" aria-pressed="false">復旧コード</button></div><div class="admin-npc-selector hidden" id="admin-npc-selector"><label for="admin-npc-target">管理するNPC</label><select id="admin-npc-target"><option value="paper">黄色い獣（paper）</option><option value="pyoro">赤色の獣（pyoro）</option></select></div><p id="admin-nav-status" role="status" class="muted"></p>
 <section id="admin-lent-panel" class="hidden">
 <h2 id="lent-admin-title">商人管理</h2><p id="lent-admin-revision" class="muted tiny"></p><button id="lent-admin-reload" type="button" class="secondary small">再読み込み</button>
 <div id="lent-admin-settings-view">
@@ -1090,7 +1101,23 @@
 <label for="lent-admin-offer-search">交換品を検索</label><input id="lent-admin-offer-search" placeholder="名前・ID"><label for="lent-admin-offer-list">登録済み交換品</label><select id="lent-admin-offer-list"></select><button type="button" id="lent-admin-offer-new" class="secondary small">＋ 新しい交換品</button>
 <form id="lent-admin-offer-form"><div class="admin-fields-grid"><div><label>商品ID（半角英数・_・-）</label><input id="lent-offer-id" maxlength="80" pattern="[A-Za-z0-9_\-]+" required></div><div><label>商品名</label><input id="lent-offer-name" maxlength="80" required></div><div><label>住人が渡す素材</label><select id="lent-offer-give" required></select></div><div><label>必要数</label><input id="lent-offer-give-qty" type="number" min="1" max="1000" required></div><div><label>商人が渡す素材</label><select id="lent-offer-receive" required></select></div><div><label>受取数</label><input id="lent-offer-receive-qty" type="number" min="1" max="1000" required></div><div><label>表示順</label><input id="lent-offer-sort" type="number" min="-100000" max="100000" required></div></div><label class="admin-enabled"><input id="lent-offer-enabled" type="checkbox"> 交換品を有効にする</label><button id="lent-admin-offer-save" type="submit" class="primary">交換品を保存</button></form></div>
 </section>
-      <section id="admin-recovery-panel" class="hidden" aria-label="住人の復旧コード再発行">
+      <section id="admin-resident-panel" class="hidden admin-quest" aria-label="住人管理">
+<h2>住人の検索・個別管理</h2>
+<form id="ri-search-form"><label for="ri-search">住人名・住人ID</label><div class="actions"><input id="ri-search" type="search" maxlength="100" placeholder="名前またはIDの一部"><button id="ri-search-submit" class="secondary" type="submit">検索</button></div></form>
+<div id="ri-directory-status" class="muted" role="status"></div>
+<div id="ri-list" class="admin-topic-list"></div>
+<div class="actions"><button id="ri-list-prev" class="secondary small" type="button" disabled>前へ</button><span id="ri-list-page" class="muted"></span><button id="ri-list-next" class="secondary small" type="button" disabled>次へ</button></div>
+<section id="ri-detail" class="hidden" aria-label="選択した住人の詳細">
+<div class="ri-detail-head"><div><h3 id="ri-name"></h3><p id="ri-meta" class="muted tiny"></p></div><button type="button" id="ri-recovery" class="secondary small">復旧コード再発行へ</button></div>
+<nav class="ri-tabs" aria-label="住人の詳細項目"><button type="button" data-ri-tab="summary" class="secondary small" aria-pressed="true">概要・親密度</button><button type="button" data-ri-tab="stock" class="secondary small" aria-pressed="false">所持品</button><button type="button" data-ri-tab="catalog" class="secondary small" aria-pressed="false">図鑑</button><button type="button" data-ri-tab="history" class="secondary small" aria-pressed="false">履歴</button></nav>
+<form id="ri-filter-form" class="hidden">
+<div class="admin-fields-grid"><div><label for="ri-kind">種類</label><select id="ri-kind"></select></div><div id="ri-date-start"><label for="ri-from">開始日（日本時間）</label><input type="date" id="ri-from"></div><div id="ri-date-end"><label for="ri-to">終了日（日本時間）</label><input type="date" id="ri-to"></div></div>
+<button type="submit" id="ri-fetch" class="primary small">表示する</button></form>
+<p id="ri-detail-status" class="muted tiny" role="status"></p><div id="ri-content"></div>
+<div class="actions hidden" id="ri-detail-pages"><button type="button" id="ri-detail-prev" class="secondary small" disabled>前へ</button><span id="ri-detail-page" class="muted"></span><button type="button" id="ri-detail-next" class="secondary small" disabled>次へ</button></div>
+</section>
+</section>
+<section id="admin-recovery-panel" class="hidden" aria-label="住人の復旧コード再発行">
   <h2>住人の復旧コード再発行</h2>
   <p class="muted">選択した住人の復旧コードを新しくします。住人情報・持ち物・親密度・図鑑・思い出は変更されません。</p>
   <p class="muted tiny">以前の復旧コードは無効になります。ログイン中の住人はログアウトされません。新しいコードは今回だけ表示されます。</p>
@@ -1235,7 +1262,7 @@
     </div>
   </section>
   </main>
-    <footer>神狩荘 · 塀の扉の向こう側 <span>v1.0.12</span></footer>
+    <footer>神狩荘 · 塀の扉の向こう側 <span>v1.0.13</span></footer>
   </div>
 </body>
 </html>
