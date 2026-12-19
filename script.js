@@ -564,19 +564,21 @@ function ghShowReward(){
   finally{lentBusy=false;button.disabled=false;}
  });
 }
-function ghRenderShop(p){
+function ghRenderShop(p,loadedData=null){
  const host=$('#gh-shop');host.replaceChildren();const ticket=++ghShopRender;
  if(!p?.flowerQuest?.seedClaimed||!p?.flowerQuest?.canClaimed||!p?.canTrade)return;
- api('/greenhouse/shop').then(data=>{
+ (loadedData?Promise.resolve(loadedData):api('/greenhouse/shop')).then(data=>{
   if(ticket!==ghShopRender||activePage!=='moon'||!data.canTrade)return;
   const refreshers=[];
   const cats=['園芸用品','染料','生地','裁縫素材'];
   host.innerHTML=`<div class="gh-tabs">${cats.map(x=>`<button class="secondary small ${x===ghShopCategory?'gh-selected':''}" data-gh-cat="${x}">${x}</button>`).join('')}</div><div id="gh-recipes"></div>`;
   host.querySelectorAll('[data-gh-cat]').forEach(b=>b.onclick=()=>{if(lentBusy)return;ghShopCategory=b.dataset.ghCat;ghRenderShop(p);});
-  for(const recipe of GH.recipes.filter(x=>x.category===ghShopCategory)){
+  const matching=(data.recipes||[]).filter(x=>x.category===ghShopCategory);
+  if(!matching.length){host.querySelector('#gh-recipes').textContent='現在、交換できる商品はありません。';}
+  for(const recipe of matching){
    const item=GH.items.find(x=>x.id===recipe.result.id),card=document.createElement('article');card.className='request-card gh-recipe';
    const desc=recipe.alternatives.map(a=>a.map(x=>`${ghName(x.id)}×${x.quantity}`).join(' ＋ '));
-   card.innerHTML=`<div class="gh-result-row"><img src="${safe(item.image)}" alt=""><div><strong>${safe(item.name)}</strong><p class="muted tiny gh-owned">所持：${data.owned[item.id]||0}個</p></div></div><label>交換素材<select class="gh-alt">${desc.map((x,i)=>`<option value="${i}">${safe(x)}</option>`).join('')}</select></label><p class="muted tiny gh-cost"></p><div class="gh-qty"><button class="secondary small" data-step="-10">−10</button><input type="number" min="1" value="1" inputmode="numeric"><button class="secondary small" data-step="10">＋10</button><button class="secondary small" data-step="max">最大</button></div><button class="primary gh-exchange">交換する</button>`;
+   card.innerHTML=`<div class="gh-result-row"><img src="${safe(item.image)}" alt=""><div><strong>${safe(item.name)} ×${recipe.result.quantity}</strong><p class="muted tiny gh-owned">所持：${data.owned[item.id]||0}個</p></div></div><label>交換素材<select class="gh-alt">${desc.map((x,i)=>`<option value="${i}">${safe(x)}</option>`).join('')}</select></label><p class="muted tiny gh-cost"></p><div class="gh-qty"><button class="secondary small" data-step="-10">−10</button><input type="number" min="1" value="1" inputmode="numeric"><button class="secondary small" data-step="10">＋10</button><button class="secondary small" data-step="max">最大</button></div><button class="primary gh-exchange">交換する</button>`;
    const sel=card.querySelector('select'),input=card.querySelector('input'),btn=card.querySelector('.gh-exchange');
    const max=()=>Math.min(1000,...recipe.alternatives[Number(sel.value)].map(x=>Math.floor((data.owned[x.id]||0)/x.quantity)));
    const refresh=()=>{const m=max();input.max=String(m);input.value=String(Math.max(1,Math.min(m||1,Math.floor(Number(input.value)||1))));btn.disabled=m<1||lentBusy||!data.canTrade;card.querySelector('.gh-owned').textContent=`所持：${data.owned[item.id]||0}個`;card.querySelector('.gh-cost').textContent=recipe.alternatives[Number(sel.value)].map(x=>`${ghName(x.id)}：所持${data.owned[x.id]||0}個 / 必要${x.quantity*Number(input.value)}個`).join('　');};
@@ -585,9 +587,9 @@ function ghRenderShop(p){
    btn.onclick=handler(async()=>{
     if(lentBusy||!data.canTrade)return;refresh();const quantity=Number(input.value),alternative=Number(sel.value);if(quantity>max())return;
     lentBusy=true;refreshers.forEach(fn=>fn());
-    try{const result=await api('/greenhouse/trade','POST',{recipeId:recipe.id,alternative,quantity,operationId:crypto.randomUUID()});Object.assign(data,result);toast(`${item.name}を${quantity}個交換しました。`);}
-    catch(e){try{Object.assign(data,await api('/greenhouse/shop'));}catch(_){}throw e;}
-    finally{lentBusy=false;if(ticket===ghShopRender&&activePage==='moon')refreshers.forEach(fn=>fn());}
+    try{const result=await api('/greenhouse/trade','POST',{recipeId:recipe.id,revision:recipe.revision,alternative,quantity,operationId:crypto.randomUUID()});Object.assign(data,result);toast(`${item.name}を${quantity*recipe.result.quantity}個交換しました。`);}
+    catch(e){try{Object.assign(data,await api('/greenhouse/shop'));}catch(_){data.canTrade=false;}throw e;}
+    finally{lentBusy=false;if(ticket===ghShopRender&&activePage==='moon')ghRenderShop(p,data);}
    });
    refreshers.push(refresh);
    refresh();host.querySelector('#gh-recipes').append(card);
@@ -3029,9 +3031,68 @@ $('#lent-admin-offer-search').addEventListener('input',()=>lentOfferList());
 $('#lent-admin-offer-list').addEventListener('change',()=>lentRenderOffer(lentAdminOffers.offers.find(o=>o.id===$('#lent-admin-offer-list').value)));
 bind('#lent-admin-offer-new',()=>{$('#lent-admin-offer-list').value='';lentRenderOffer(null);});
 $('#lent-admin-offer-form').addEventListener('submit',handler(async e=>{e.preventDefault();const b=$('#lent-admin-offer-save');b.disabled=true;try{const id=lentOffer('id').value.trim();await adminApi('/lent/offers/save','POST',{id,title:lentOffer('name').value,giveItemId:lentOffer('give').value,giveQuantity:Number(lentOffer('give-qty').value),receiveItemId:lentOffer('receive').value,receiveQuantity:Number(lentOffer('receive-qty').value),enabled:lentOffer('enabled').checked,sortOrder:Number(lentOffer('sort').value),expected:lentSelectedOffer});lentAdminOffers=await adminApi('/lent');$('#lent-admin-offer-search').value='';lentOfferList(id);$('#lent-admin-revision').textContent='登録済み '+lentAdminOffers.offers.length+'件';toast('交換品を保存しました。');}finally{b.disabled=false;}}));
+
+// v1.0.12: shared recipe editor, no modifications to recipe IDs or cooking unlock graph.
+let reMode='cooking',reData=null,reCurrent=null;
+const re=k=>$('#re-'+k);
+const reButton=(name,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary small';b.textContent=name;b.onclick=fn;return b;};
+const reMaterial=(host,m={})=>{
+ const row=document.createElement('div');row.className='admin-reply-row';
+ const sel=document.createElement('select');sel.required=true;sel.setAttribute('aria-label','必要素材');
+ sel.replaceChildren(new Option('素材を選択',''),...reData.materials.map(x=>new Option(x.name+' ('+x.id+')',x.id)));
+ if(m.id&&![...sel.options].some(o=>o.value===m.id))sel.add(new Option(m.id,m.id));sel.value=m.id||'';
+ const qty=document.createElement('input');qty.type='number';qty.min=1;qty.max=1000;qty.required=true;qty.value=m.quantity||1;qty.setAttribute('aria-label','必要個数');
+ row.append(sel,qty,reButton('削除',()=>{if(host.children.length>1)row.remove();else toast('素材は1件以上必要です。');}));host.append(row);
+};
+const reRenumber=()=>[...re('alternatives').children].forEach((g,i)=>{g.querySelector('h4').textContent=reMode==='cooking'?'材料':'交換方法 '+(i+1);});
+const reAlternative=(materials=[{}])=>{
+ const g=document.createElement('div');g.className='request-card';const h=document.createElement('h4'),rows=document.createElement('div');rows.className='re-material-rows';
+ g.append(h,rows);materials.forEach(m=>reMaterial(rows,m));
+ g.append(reButton('＋ 素材を追加',()=>{if(rows.children.length<(reMode==='cooking'?30:20))reMaterial(rows);else toast('これ以上追加できません。');}));
+ if(reMode!=='cooking')g.append(reButton('この交換方法を削除',()=>{if(re('alternatives').children.length>1){g.remove();reRenumber();}else toast('交換方法は1件以上必要です。');}));
+ re('alternatives').append(g);reRenumber();
+};
+const reStep=(type='tap')=>{
+ const row=document.createElement('div');row.className='admin-reply-row';const sel=document.createElement('select');sel.setAttribute('aria-label','調理工程');
+ sel.replaceChildren(...[['tap','切る（タイミング）'],['hold','焼く・加熱（長押し）'],['card','カード']].map(([v,t])=>new Option(t,v)));sel.value=type;
+ const controls=document.createElement('div');controls.append(reButton('↑',()=>{if(row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);}),reButton('↓',()=>{if(row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);}),reButton('削除',()=>{if(re('steps').children.length>1)row.remove();else toast('工程は1件以上必要です。');}));
+ row.append(sel,controls);re('steps').append(row);
+};
+const rePreview=()=>{const path=re('image').value,img=re('preview');const ok=/^images\/[A-Za-z0-9_./-]+\.(webp|png|jpg|jpeg)$/i.test(path)&&!path.includes('..');img.style.display=ok?'block':'none';if(ok)img.src=path;else img.removeAttribute('src');};
+const reName=r=>reMode==='cooking'?r.name:reData.materials.find(m=>m.id===r.result.id)?.name||r.result.id;
+const reSelect=r=>{
+ reCurrent=r||null;const cook=reMode==='cooking';re('form').classList.toggle('hidden',!r);re('save').disabled=!r||!!(cook&&r.active);re('status').textContent=r?'改訂 '+r.revision+(cook?' ／ 調理中 '+r.active+'人'+(r.active?'（保存不可）':''):(r.enabled?' ／ 公開中':' ／ 非公開')):'該当するレシピがありません。';
+ re('alternatives').replaceChildren();re('steps').replaceChildren();if(!r)return;
+ if(cook){re('name').value=r.name;re('cook-category').value=r.category;re('image').value=r.image;re('restore').value=r.restore;re('satiety').value=r.satietyMinutes;re('unlock').textContent=r.condition;re('unlock-json').textContent=JSON.stringify(r.unlock,null,2);r.steps.forEach(reStep);reAlternative(r.ingredients);rePreview();}
+ else{re('result').value=reName(r)+' ('+r.result.id+')';re('result-qty').value=r.result.quantity;re('category').value=r.category;re('sort').value=r.sortOrder;re('enabled').checked=r.enabled;r.alternatives.forEach(reAlternative);}
+};
+const reList=(selected=reCurrent?.id)=>{
+ const q=re('search').value.trim().toLowerCase(),matches=reData.recipes.filter(r=>(r.id+' '+reName(r)+' '+r.category).toLowerCase().includes(q));
+ re('list').replaceChildren(...matches.map(r=>new Option((reMode==='gh-recipes'&&!r.enabled?'［非公開］':'')+reName(r)+' ('+r.id+')',r.id)));
+ re('list').value=matches.some(r=>r.id===selected)?selected:matches[0]?.id||'';reSelect(matches.find(r=>r.id===re('list').value));
+};
+const reLoad=async route=>{
+ reMode=route;const cook=route==='cooking';$('#recipe-editor-title').textContent=cook?'料理エディター':'温室・交換レシピエディター';
+ $('#recipe-editor-note').textContent=cook?'既存料理の名前・画像・素材・調理工程・食事効果を編集します。解放条件・分類・IDは維持します。':'既存商品ごとに複数の素材の組み合わせを管理します。商品IDは維持します。';
+ re('cook-fields').classList.toggle('hidden',!cook);re('gh-fields').classList.toggle('hidden',cook);re('cook-fields').querySelectorAll('input,select').forEach(e=>e.disabled=!cook);re('gh-fields').querySelectorAll('input,select').forEach(e=>e.disabled=cook);
+ re('add-alt').classList.toggle('hidden',cook);re('ingredients-title').textContent=cook?'必要素材':'交換方法（どれか1つを選択）';
+ reData=await adminApi(cook?'/cooking-recipes':'/greenhouse-recipes');re('search').value='';reList();re('history').replaceChildren(...reData.history.map(r=>{const p=document.createElement('p');p.textContent=r.recipe_id+' ／ 改訂 '+r.revision+' ／ '+(r.display_name||'管理者')+' ／ '+jstDate(r.created_at);return p;}));
+};
+bind('#re-reload',()=>adminNavigate(reMode));
+bind('#re-add-step',()=>{if(re('steps').children.length<12)reStep();});
+bind('#re-add-alt',()=>{if(re('alternatives').children.length<20)reAlternative();});
+re('image').addEventListener('input',rePreview);
+re('search').addEventListener('input',()=>{if(reData)reList();});re('list').addEventListener('change',()=>reSelect(reData.recipes.find(r=>r.id===re('list').value)));
+re('form').addEventListener('submit',handler(async e=>{
+ e.preventDefault();if(!reCurrent)return;const cook=reMode==='cooking',mode=reMode,id=reCurrent.id;
+ const alternatives=[...re('alternatives').children].map(g=>[...g.querySelector('.re-material-rows').children].map(row=>({id:row.querySelector('select').value,quantity:Number(row.querySelector('input').value)})));
+ const body=cook?{id,revision:reCurrent.revision,name:re('name').value,image:re('image').value,ingredients:alternatives[0],steps:[...re('steps').children].map(r=>r.querySelector('select').value),restore:Number(re('restore').value),satietyMinutes:Number(re('satiety').value)}:{id,revision:reCurrent.revision,category:re('category').value,resultQuantity:Number(re('result-qty').value),sortOrder:Number(re('sort').value),enabled:re('enabled').checked,alternatives};
+ if(!confirm('保存後は全住人のレシピに反映されます。保存しますか？'))return;
+ const b=re('save');b.disabled=true;try{const d=await adminApi(cook?'/cooking-recipes/save':'/greenhouse-recipes/save','POST',body);if(reMode===mode){reData=d;re('search').value='';reList(id);re('history').replaceChildren(...d.history.map(r=>{const p=document.createElement('p');p.textContent=r.recipe_id+' ／ 改訂 '+r.revision+' ／ '+(r.display_name||'管理者')+' ／ '+jstDate(r.created_at);return p;}));}toast('レシピを保存しました。');}finally{b.disabled=!!(reMode==='cooking'&&reCurrent?.active);}
+}));
 // v1.0.10: one admin router; only selected data is fetched.
-const adminGroupDefaults={stats:'stats',npc:'dialogue-editor',lent:'lent-settings',explore:'material-editor',quest:'quest-editor',recipe:'clothing',resident:'recovery'};
-const adminPanels=['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-pyoro-panel','admin-material-panel','admin-sea-panel','admin-quest-panel','admin-clothing-panel','admin-recovery-panel','admin-lent-panel'];
+const adminGroupDefaults={stats:'stats',npc:'dialogue-editor',lent:'lent-settings',explore:'material-editor',quest:'quest-editor',recipe:'cooking',resident:'recovery'};
+const adminPanels=['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-pyoro-panel','admin-material-panel','admin-sea-panel','admin-quest-panel','admin-clothing-panel','admin-recipe-panel','admin-recovery-panel','admin-lent-panel'];
 let adminRoute='',adminNavBusy=false,adminLastNpc='paper';
 const adminNavigate=async(route)=>{
  if(adminNavBusy||dashboardBusy||dashboardOpening){toast('処理中です。完了までお待ちください。');return;}
@@ -3060,6 +3121,7 @@ const adminNavigate=async(route)=>{
   }else if(route==='material-editor'){rateAreas=(await adminApi('/material-rates/areas')).areas;$('#rates-area').replaceChildren(...rateAreas.map(a=>new Option(a.name,a.id)));rateSpotOptions();await loadRates();reveal('admin-material-panel');}
   else if(route==='sea-editor'){await reloadAdminSea();reveal('admin-sea-panel');}
   else if(route==='quest-editor'){$('#quest-kind').value='build';$('#cave-editor-view').classList.add('hidden');$('#build-editor-view').classList.remove('hidden');if(!buildEditorDirty)await loadBuildEditor();reveal('admin-quest-panel');}
+  else if(route==='cooking'||route==='gh-recipes'){await reLoad(route);reveal('admin-recipe-panel');}
   else if(route==='clothing'){await clLoad();reveal('admin-clothing-panel');}
   else if(route==='recovery'){$('#admin-recovery-confirm').value='';await loadAdminRecoveryResidents();reveal('admin-recovery-panel');}
   $('#admin-nav-status').textContent='';
