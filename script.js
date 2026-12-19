@@ -3176,8 +3176,30 @@ bind('#ri-detail-next',()=>riCurrentFilter&&riLoadDetail(riCurrentFilter,riDetai
 bind('#ri-recovery',async()=>{const r=riSelected;if(!r)return;await adminNavigate('recovery');if(adminRoute!=='recovery'||!adminToken||activePage!=='admin-editor')return;const el=$('#admin-recovery-resident');if(![...el.options].some(o=>o.value===r.id))el.add(new Option(r.name,r.id));el.value=r.id;$('#admin-recovery-confirm').value='';clearAdminRecovery();});
 
 // v1.0.10: one admin router; only selected data is fetched.
+// v1.0.14: read-only observation
+let obsSeq=0;
+async function obsLoad(){
+ const seq=++obsSeq,auth=adminToken,npc=editorNpc(),day=$('#obs-day'),target=$('#obs-content');
+ if(!day.value)day.value=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+ target.textContent='読み込み中…';
+ try{const d=await adminApi('/npc-observation?'+new URLSearchParams({npc,day:day.value}));
+ if(seq!==obsSeq||auth!==adminToken||adminRoute!=='observation')return;
+ target.replaceChildren();const add=(tag,text,parent=target)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;};
+ const time=slot=>new Date(slot*600000).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
+ const section=(title,rows,format)=>{add('h3',title);if(!rows.length){add('p','記録なし');return;}const list=add('ul','');for(const r of rows)add('li',format(r),list);};
+ add('h3','現在の状態（推計）');const st=d.state;add('p',st?`${st.locationLabel} ／ ${st.activityLabel} ／ 空腹 ${st.hunger} ／ 体力 ${st.energy} ／ 機嫌 ${st.mood}`:'生活データなし');
+ section('生活記録',d.life,r=>`${time(r.slot)} ｜ ${r.action} ｜ 空腹 ${r.hunger}・体力 ${r.energy}・機嫌 ${r.mood}`);
+ section('NPC同士の交流',d.pair,r=>`${time(r.slot)} ｜ ${r.summary}`);
+ section('住人との選択会話（最大200件）',d.talk,r=>`${r.created_at} UTC ｜ ${r.name||'不明'}`);
+ section('住人とのAI会話（最大200件）',d.ai,r=>`${r.created_at} UTC ｜ ${r.name||'不明'}`);
+ add('h3','日記');if(!d.diary.length)add('p','記録なし');for(const r of d.diary){add('p',r.source==='ai'?'AI生成':'テンプレート生成');const body=add('p',r.body);body.style.whiteSpace='pre-wrap';add('h4','生成時の保存済み事実');let facts;try{facts=JSON.parse(r.facts_json);}catch{}add('pre',facts?JSON.stringify(facts,null,2):'記録なし').style.whiteSpace='pre-wrap';}
+ section('AI通信失敗（全NPC・商人・管理テスト共通／導入後のみ）',d.failures,r=>`${r.kind}：${r.count}件`);
+ }catch(e){if(seq===obsSeq&&auth===adminToken)target.textContent='観測データを取得できませんでした。';throw e;}
+}
+bind('#obs-refresh',obsLoad);
+
 const adminGroupDefaults={stats:'stats',npc:'dialogue-editor',lent:'lent-settings',explore:'material-editor',quest:'quest-editor',recipe:'cooking',resident:'resident-inspect'};
-const adminPanels=['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-pyoro-panel','admin-material-panel','admin-sea-panel','admin-quest-panel','admin-clothing-panel','admin-recipe-panel','admin-recovery-panel','admin-resident-panel','admin-lent-panel'];
+const adminPanels=['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-pyoro-panel','admin-material-panel','admin-sea-panel','admin-quest-panel','admin-clothing-panel','admin-recipe-panel','admin-recovery-panel','admin-resident-panel','admin-lent-panel','admin-observation-panel'];
 let adminRoute='',adminNavBusy=false,adminLastNpc='paper';
 const adminNavigate=async(route)=>{
  if(adminNavBusy||dashboardBusy||dashboardOpening){toast('処理中です。完了までお待ちください。');return;}
@@ -3208,6 +3230,7 @@ const adminNavigate=async(route)=>{
   else if(route==='quest-editor'){$('#quest-kind').value='build';$('#cave-editor-view').classList.add('hidden');$('#build-editor-view').classList.remove('hidden');if(!buildEditorDirty)await loadBuildEditor();reveal('admin-quest-panel');}
   else if(route==='cooking'||route==='gh-recipes'){await reLoad(route);reveal('admin-recipe-panel');}
   else if(route==='clothing'){await clLoad();reveal('admin-clothing-panel');}
+  else if(route==='observation'){await obsLoad();reveal('admin-observation-panel');}
   else if(route==='resident-inspect'){await riOpen();reveal('admin-resident-panel');}
   else if(route==='recovery'){$('#admin-recovery-confirm').value='';await loadAdminRecoveryResidents();reveal('admin-recovery-panel');}
   $('#admin-nav-status').textContent='';
