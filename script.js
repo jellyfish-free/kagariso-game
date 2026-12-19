@@ -513,7 +513,7 @@ function ghRender(){
  if(potKey!==ghPotKey){ghPotKey=potKey;$('#gh-pots').innerHTML=Array.from({length:5},(_,i)=>{
   const flower=ready?c.pots[i]:null, src=flower?`plant${ghFlowers[flower.id.replace('GH_FLOWER_','')]}.webp`:growing?phase:state==='planted'?'plant3.webp':'plantEmpty.webp';
   const label=flower?`${ghName(flower.id)} ×${flower.quantity}本`:state==='empty'?'空き':growing?'育成中':'種まき済み';
-  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.8" alt=""><span>${safe(label)}</span></div>`;
+  return `<div class="gh-pot"><img src="${ghDir+src}?v=1.0.9" alt=""><span>${safe(label)}</span></div>`;
  }).join('');}
  $('#gh-can').innerHTML=ghData.canColor?`<img src="${ghDir}jouro${ghData.canColor}.webp" alt="じょうろ">${({B:'青',G:'緑',R:'赤',Y:'黄'})[ghData.canColor]}のじょうろ`:'じょうろを受け取っていません';
  $('#gh-owned').textContent=`種：${ghQuantity('LENT_SEED')}袋　腐葉土：${ghQuantity('S0047')}個　肥料：${ghQuantity('GH_FERTILIZER')}個`;
@@ -1171,7 +1171,7 @@ bind('#pyoro-requests-open',async()=>{await loadPyoroRequests();show('pyoro-requ
 bind('#pyoro-requests-back',openPyoro);
 bind('#pyoro-feeding-open',async()=>{$('#pyoro-feed-result').classList.add('hidden');await loadPyoroFood();show('pyoro-feeding');});
 bind('#pyoro-feeding-back',()=>show('pyoro-conversation'));
-bind('#pyoro-words-open',async()=>{await loadPyoroWords();show('pyoro-words');});
+bind('#pyoro-words-open',()=>show('pyoro-words'));
 bind('#pyoro-words-back',()=>show('pyoro-conversation'));
 bind('#pyoro-word-history-open',async()=>{await loadPyoroWords();show('pyoro-word-history');});
 bind('#pyoro-word-history-back',()=>show('pyoro-words'));
@@ -1399,24 +1399,10 @@ async function renderCookingRequestsInNpcPage(npcId,dailyExhausted=false){
 }
 // v0.18.7.11: 赤色の獣も黄色い獣と同じお願い画面を使う。
 async function loadPyoroRequests(message=''){return renderNpcRequests('pyoro',message);}
-async function loadPyoroWords(){
- const data=await api('/npcs/pyoro/words');const list=$('#pyoro-word-list');list.replaceChildren();
- $('#pyoro-word-count').textContent=`（${data.words.length}こ）`;
- for(const w of data.words){
-  const card=document.createElement('article');card.className='request-card';
-  const title=document.createElement('strong');title.textContent=w.word;card.append(title);
-  for(const line of [`意味：${w.meaning}`,`使うとき：${w.usage}`,`教わった回数：${w.lessons}回`]){
-   const p=document.createElement('p');p.className='muted tiny';p.textContent=line;card.append(p);
-  }
-  const b=document.createElement('button');b.className='secondary small';b.type='button';b.textContent='この言葉を教え直す';
-  b.onclick=()=>{$('#pyoro-word').value=w.word;$('#pyoro-meaning').value=w.meaning;$('#pyoro-usage').value=w.usage;show('pyoro-words');$('#pyoro-meaning').focus();};
-  card.append(b);list.append(card);
- }
- if(!data.words.length)list.textContent='まだ覚えた言葉はありません。';
-}
+async function loadPyoroWords(){const data=await api('/npcs/pyoro/words');renderWordBook(data,'pyoro');switchWordTab(true,'pyoro');}
 $('#pyoro-word-form').addEventListener('submit',handler(async e=>{
  e.preventDefault();const button=e.currentTarget.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;
- try{const r=await api('/npcs/pyoro/words/teach','POST',{word:$('#pyoro-word').value,meaning:$('#pyoro-meaning').value,usage:$('#pyoro-usage').value});pyoroStatus('#pyoro-word-message',r.message);e.currentTarget.reset();await loadPyoroWords();}
+ try{const r=await api('/npcs/pyoro/words/teach','POST',{word:$('#pyoro-word').value,meaning:$('#pyoro-meaning').value,usage:$('#pyoro-usage').value});pyoroStatus('#pyoro-word-message',r.message);e.currentTarget.reset();}
  finally{button.disabled=false;}
 }));
 let pyoroDiaryBefore='',pyoroDiaryLoading=false;
@@ -1960,9 +1946,10 @@ async function renderNpcRequests(npcId,message=''){
 
 // v0.11 言葉帳。全住人が共有する言葉だけを表示し、個別の関係履歴とは分けて保存。
 let teachingWord=false;
-const renderWordBook=(data)=>{
-  $('#word-count').textContent=`（${data.total}こ）`;
-  const list=$('#npc-words-list');list.replaceChildren();const olderList=$('#npc-words-list-older');olderList.replaceChildren();$('#word-learned-older').open=false;$('#word-learned-older').classList.toggle('hidden',data.words.length<=50);
+const renderWordBook=(data,npcId='paper')=>{
+  const red=npcId==='pyoro',select=id=>$(red?'#pyoro-'+id.slice(1):id);
+  select('#word-count').textContent=`（${data.total}こ）`;
+  const list=select('#npc-words-list');list.replaceChildren();const olderList=select('#npc-words-list-older');olderList.replaceChildren();select('#word-learned-older').open=false;select('#word-learned-older').classList.toggle('hidden',data.words.length<=50);
   if(!data.words.length){const p=document.createElement('p');p.className='muted';p.textContent='まだおぼえた言葉はありません。最初の言葉を教えてみよう！';list.append(p);}
   for(const [i,w] of data.words.slice(0,100).entries()){
     const card=document.createElement('article');card.className='request-card';
@@ -1971,10 +1958,10 @@ const renderWordBook=(data)=>{
       const p=document.createElement('p');p.className='muted tiny';p.textContent=detail;card.append(p);
     }
     const b=document.createElement('button');b.className='secondary small';b.textContent='この言葉を教え直す';
-    b.addEventListener('click',()=>{$('#teach-word').value=w.word;$('#teach-meaning').value=w.meaning;$('#teach-usage').value=w.usage;show('npc-words');$('#teach-meaning').focus();window.scrollTo({top:0,behavior:'smooth'});});
+    b.addEventListener('click',()=>{$(red?'#pyoro-word':'#teach-word').value=w.word;$(red?'#pyoro-meaning':'#teach-meaning').value=w.meaning;$(red?'#pyoro-usage':'#teach-usage').value=w.usage;show(red?'pyoro-words':'npc-words');$(red?'#pyoro-meaning':'#teach-meaning').focus();window.scrollTo({top:0,behavior:'smooth'});});
     card.append(b);(i<50?list:olderList).append(card);
   }
-  const hist=$('#npc-words-history');hist.replaceChildren();const olderHist=$('#npc-words-history-older');olderHist.replaceChildren();$('#word-lessons-older').open=false;$('#word-lessons-older').classList.toggle('hidden',data.history.length<=50);
+  const hist=select('#npc-words-history');hist.replaceChildren();const olderHist=select('#npc-words-history-older');olderHist.replaceChildren();select('#word-lessons-older').open=false;select('#word-lessons-older').classList.toggle('hidden',data.history.length<=50);
   if(!data.history.length){const p=document.createElement('p');p.className='muted';p.textContent='まだ学習履歴はありません。';hist.append(p);}
   for(const [i,entry] of data.history.slice(0,100).entries()){const card=document.createElement('article');card.className='request-card';
     const title=document.createElement('strong');title.textContent=`${entry.word} ／ ${entry.teacher}`;card.append(title);
@@ -1988,13 +1975,17 @@ async function openNpcWords(message=''){
 }
 bind('#open-npc-words',()=>openNpcWords());
 bind('#npc-words-back',async()=>{show('conversation');await refreshAiStatus();});
-function switchWordTab(learned){
-  for(const [key,on] of [['learned',learned],['lessons',!learned]]){
-    $('#word-tab-'+key).classList.toggle('active',on);$('#word-tab-'+key).setAttribute('aria-pressed',String(on));$('#word-'+key+'-panel').classList.toggle('hidden',!on);
-  }
+function switchWordTab(learned,npcId='paper'){
+ const prefix=npcId==='pyoro'?'#pyoro-':'#';
+ for(const [key,on] of [['learned',learned],['lessons',!learned]]){
+  $(prefix+'word-tab-'+key).classList.toggle('active',on);$(prefix+'word-tab-'+key).setAttribute('aria-pressed',String(on));$(prefix+'word-'+key+'-panel').classList.toggle('hidden',!on);
+ }
 }
-bind('#word-tab-learned',()=>switchWordTab(true));
-bind('#word-tab-lessons',()=>switchWordTab(false));
+for(const npcId of ['paper','pyoro']){
+ const prefix=npcId==='pyoro'?'#pyoro-':'#';
+ bind(prefix+'word-tab-learned',()=>switchWordTab(true,npcId));
+ bind(prefix+'word-tab-lessons',()=>switchWordTab(false,npcId));
+}
 bind('#open-word-history',async()=>{const data=await api('/npcs/paper/words');renderWordBook(data);switchWordTab(true);show('word-history');});
 bind('#word-history-back',()=>show('npc-words'));
 $('#teach-word-form').addEventListener('submit',handler(async event=>{

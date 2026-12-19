@@ -13,25 +13,25 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="神狩荘">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=1.0.8">
-  <link rel="stylesheet" href="data/word-ui.css?v=1.0.8">
-  <link rel="stylesheet" href="data/cave-map.css?v=1.0.8">
-  <link rel="stylesheet" href="data/diary.css?v=1.0.8">
-  <link rel="stylesheet" href="data/notifications.css?v=1.0.8">
-  <link rel="stylesheet" href="data/material-rates.css?v=1.0.8">
-  <link rel="stylesheet" href="data/quest-editor.css?v=1.0.8">
-  <link rel="stylesheet" href="data/mobile-header.css?v=1.0.8">
-  <link rel="stylesheet" href="data/cave-statistics.css?v=1.0.8">
-  <link rel="stylesheet" href="data/forest.css?v=1.0.8">
-  <link rel="stylesheet" href="data/sea.css?v=1.0.8">
-  <link rel="stylesheet" href="data/cooking.css?v=1.0.8">
-  <link rel="stylesheet" href="data/cave-stills.css?v=1.0.8">
-  <script src="config.js?v=1.0.8" defer></script>
-  <script src="data/materials.js?v=1.0.8" defer></script>
-  <script src="data/gifts.js?v=1.0.8" defer></script>
-  <script src="data/npcs.js?v=1.0.8" defer></script>
-  <script src="data/visuals.js?v=1.0.8" defer></script>
-  <script src="data/hall-backgrounds.js?v=1.0.8" defer></script>
+  <link rel="stylesheet" href="style.css?v=1.0.9">
+  <link rel="stylesheet" href="data/word-ui.css?v=1.0.9">
+  <link rel="stylesheet" href="data/cave-map.css?v=1.0.9">
+  <link rel="stylesheet" href="data/diary.css?v=1.0.9">
+  <link rel="stylesheet" href="data/notifications.css?v=1.0.9">
+  <link rel="stylesheet" href="data/material-rates.css?v=1.0.9">
+  <link rel="stylesheet" href="data/quest-editor.css?v=1.0.9">
+  <link rel="stylesheet" href="data/mobile-header.css?v=1.0.9">
+  <link rel="stylesheet" href="data/cave-statistics.css?v=1.0.9">
+  <link rel="stylesheet" href="data/forest.css?v=1.0.9">
+  <link rel="stylesheet" href="data/sea.css?v=1.0.9">
+  <link rel="stylesheet" href="data/cooking.css?v=1.0.9">
+  <link rel="stylesheet" href="data/cave-stills.css?v=1.0.9">
+  <script src="config.js?v=1.0.9" defer></script>
+  <script src="data/materials.js?v=1.0.9" defer></script>
+  <script src="data/gifts.js?v=1.0.9" defer></script>
+  <script src="data/npcs.js?v=1.0.9" defer></script>
+  <script src="data/visuals.js?v=1.0.9" defer></script>
+  <script src="data/hall-backgrounds.js?v=1.0.9" defer></script>
   <style>
   /* v0.16.4.10 洞窟スチルの表示を上下まできれいに広げる */
   #cave-story-visual{overflow:hidden;}
@@ -111,11 +111,11 @@
     }
   }
 </style>
-  <script src="data/sea-items.js?v=1.0.8" defer></script>
-  <script src="data/greenhouse-data.js?v=1.0.8" defer></script>
-  <script src="script.js?v=1.0.8" defer></script>
-  <script src="data/cooking.js?v=1.0.8" defer></script>
-  <script src="data/sea-game.js?v=1.0.8" defer></script>
+  <script src="data/sea-items.js?v=1.0.9" defer></script>
+  <script src="data/greenhouse-data.js?v=1.0.9" defer></script>
+  <script src="script.js?v=1.0.9" defer></script>
+  <script src="data/cooking.js?v=1.0.9" defer></script>
+  <script src="data/sea-game.js?v=1.0.9" defer></script>
 <style>
  .admin-npc-selector{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0 18px;}
  .admin-npc-selector select{max-width:260px;min-width:160px;}
@@ -834,8 +834,9 @@
   <button id="pyoro-word-history-back" class="back" type="button">← 言葉を教える画面へ</button>
   <div class="panel">
     <span class="eyebrow">WORDS WE LEARN TOGETHER</span><h1>赤色の獣の言葉帳</h1>
-    <h2>おぼえた言葉 <span id="pyoro-word-count" class="muted tiny"></span></h2>
-    <div id="pyoro-word-list" class="request-list"></div>
+<div class="tabs" role="group" aria-label="言葉帳の種類"><button type="button" class="tab active" id="pyoro-word-tab-learned" aria-pressed="true">おぼえた言葉</button><button type="button" class="tab" id="pyoro-word-tab-lessons" aria-pressed="false">みんなで教えた履歴</button></div>
+          <section id="pyoro-word-learned-panel"><h2>おぼえた言葉 <span id="pyoro-word-count" class="muted tiny"></span></h2><div id="pyoro-npc-words-list" class="request-list"></div><details id="pyoro-word-learned-older" class="hidden"><summary>51〜100件目を見る</summary><div id="pyoro-npc-words-list-older" class="request-list details-content"></div></details></section>
+          <section id="pyoro-word-lessons-panel" class="hidden"><h2>みんなで教えた履歴</h2><div id="pyoro-npc-words-history" class="request-list"></div><details id="pyoro-word-lessons-older" class="hidden"><summary>51〜100件目を見る</summary><div id="pyoro-npc-words-history-older" class="request-list details-content"></div></details></section>
   </div>
 </section>
 <section id="pyoro-diary-page" class="page hidden narrow">
@@ -843,7 +844,7 @@
   <div class="panel">
     <span class="eyebrow">THE LITTLE BEAST'S DIARY</span><h1>赤色の獣の日記</h1>
     <div id="pyoro-calendar" class="npc-calendar"><div class="npc-calendar-header"><button type="button" class="secondary small" id="pyoro-calendar-prev" aria-label="前の月">‹</button><strong id="pyoro-calendar-month">日記カレンダー</strong><button type="button" class="secondary small" id="pyoro-calendar-next" aria-label="次の月">›</button></div><div id="pyoro-calendar-grid" class="npc-calendar-grid" aria-label="日記の日付"></div><button type="button" id="pyoro-calendar-more" class="secondary small hidden">過去の日記を読み込む</button></div>
-    <p id="pyoro-diary-empty" class="muted">まだ日記はありません。夜に日記を書くよ。</p>
+    <p id="pyoro-diary-empty" class="muted">まだ日記はありません。翌日0時以降に日記を書くよ。</p>
     <article id="pyoro-diary-paper" class="diary-paper hidden">
       <div class="diary-date"><span id="pyoro-diary-date"></span><span id="pyoro-diary-weather"></span></div>
       <h2>オレのにっき</h2><p id="pyoro-diary-body"></p>
@@ -934,7 +935,7 @@
         <button class="back" id="npc-diary-back">← プロフィールへ戻る</button>
         <div class="panel"><span class="eyebrow">THE LITTLE BEAST'S DIARY</span><h1>黄色い獣の日記</h1>
     <div id="paper-calendar" class="npc-calendar"><div class="npc-calendar-header"><button type="button" class="secondary small" id="paper-calendar-prev" aria-label="前の月">‹</button><strong id="paper-calendar-month">日記カレンダー</strong><button type="button" class="secondary small" id="paper-calendar-next" aria-label="次の月">›</button></div><div id="paper-calendar-grid" class="npc-calendar-grid" aria-label="日記の日付"></div><button type="button" id="paper-calendar-more" class="secondary small hidden">過去の日記を読み込む</button></div>
-          <p id="diary-empty" class="muted">まだ日記はありません。夜に日記を書くよ。</p>
+          <p id="diary-empty" class="muted">まだ日記はありません。翌日0時以降に日記を書くよ。</p>
           <article id="diary-paper" class="diary-paper hidden"><div class="diary-date"><span id="diary-date"></span><span id="diary-weather"></span></div><h2>ボクのにっき</h2><p id="diary-body"></p></article>
           <div id="diary-navigation" class="diary-navigation hidden"><button class="secondary small" id="diary-prev">← 前の日</button><button class="secondary small" id="diary-latest">最新の日記</button><button class="secondary small" id="diary-next">次の日 →</button></div>
           <div class="pair-diary-link"><button id="paper-interactions-open" type="button" class="secondary">赤色の獣との交流を読み返す</button></div>
@@ -1194,7 +1195,7 @@
     </div>
   </section>
   </main>
-    <footer>神狩荘 · 塀の扉の向こう側 <span>v1.0.8</span></footer>
+    <footer>神狩荘 · 塀の扉の向こう側 <span>v1.0.9</span></footer>
   </div>
 </body>
 </html>
