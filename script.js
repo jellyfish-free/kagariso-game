@@ -418,7 +418,7 @@ const lentLine=(p,kind)=>{
  if(p.mood==='odd')return lentRandomLine(['「ほえ～～～」','「はえ～～～」']);
  if(p.activity==='sleeping')return '商人は眠っている。';
  if(p.activity==='away')return '商人は留守にしている。';
- return lentRandomLine(lentLinePools[kind][p.mood==='bad'?'bad':'normal']);
+ return lentRandomLine((p.lines||lentLinePools)[kind][p.mood==='bad'?'bad':'normal']);
 };
 const showLentLine=(p,kind)=>{$('#lent-message').textContent=lentLine(p,kind);$('#lent-message').classList.remove('hidden');};
 function renderLent(p){
@@ -432,7 +432,7 @@ function renderLent(p){
  $('#lent-state').textContent=p.activityLabel;
  $('#lent-wake').classList.toggle('hidden',!p.canWake);
  $('#lent-conversation').classList.toggle('hidden',!p.aiUnlocked);
- $('#lent-chat-locked').classList.toggle('hidden',!!p.aiUnlocked);
+ $('#lent-chat-locked').classList.toggle('hidden',!!p.aiUnlocked);$('#lent-chat-locked').textContent='自由会話は♡'+(p.chatHeart??5)+'で解放されます。';
  if(p.aiUnlocked){const u=p.aiUsage||{used:0,limit:5};$('#lent-chat-usage').textContent=`(${u.used}/${u.limit}回)`;$('#lent-chat-send').disabled=(!p.canChat&&p.activity!=='playing')||u.used>=5||lentBusy;$('#lent-chat-input').disabled=!p.canChat&&p.activity!=='playing';}
  const quest=p.flowerQuest;
  const reward=$('#lent-seed-reward');
@@ -473,18 +473,18 @@ function renderLent(p){
   const strong=document.createElement('strong');strong.textContent=offer.title;
   const desc=document.createElement('p');desc.className='muted tiny';desc.textContent=`${offer.give.name} ×${offer.give.quantity} → ${offer.receive.name} ×${offer.receive.quantity}`;
   const button=document.createElement('button');button.className='secondary small';button.textContent='交換する';button.disabled=lentBusy;
-  button.onclick=handler(async()=>{if(lentBusy)return;showLentLine(lentCurrentProfile,'trade');lentBusy=true;button.disabled=true;try{const res=await api('/lent/trade','POST',{offerId:offer.id});renderLent(res.profile);showLentLine(res.profile,'after');}finally{lentBusy=false;button.disabled=false;}});
+  button.onclick=handler(async()=>{if(lentBusy)return;showLentLine(lentCurrentProfile,'trade');lentBusy=true;button.disabled=true;try{const res=await api('/lent/trade','POST',{offerId:offer.id,expected:{giveId:offer.give.id,giveQuantity:offer.give.quantity,receiveId:offer.receive.id,receiveQuantity:offer.receive.quantity}});lentBusy=false;renderLent(res.profile);showLentLine(res.profile,'after');}finally{lentBusy=false;button.disabled=false;}});
   left.append(strong,desc);row.append(left,button);box.append(row);
  }
 }
 // v1.0.6: watering-can exchange. Retain operation id on network error to prevent double penalties.
 let lentCanPending=null;
 function renderLentCan(p){
- const can=p.wateringCan,section=$('#lent-can-exchange');section.classList.toggle('hidden',!can||p.hearts<3);
+ const can=p.wateringCan,section=$('#lent-can-exchange');section.classList.toggle('hidden',!can);
  if(!can)return;
  const name=({B:'青',G:'緑',R:'赤',Y:'黄'})[can.color];
  $('#lent-can-current').textContent=`現在のジョウロ：${name}`;
- $('#lent-can-line').textContent=can.used?'今週は交換済み。':'「交換？は～....仕方ないな、今持ってるの出せよ。替えてやるから。」';
+ $('#lent-can-line').textContent=can.used?'今週は交換済み。':(p.canIntro||'「交換？は～....仕方ないな、今持ってるの出せよ。替えてやるから。」');
  $('#lent-can-button').disabled=!p.canTrade||lentBusy;
 }
 $('#lent-can-button').onclick=handler(async()=>{
@@ -2961,9 +2961,77 @@ bind('#cl-admin-new',()=>{clGet('admin-list').value='';clSelect();});bind('#cl-a
 clGet('admin-search').addEventListener('input',()=>clList(clGet('id').value));clGet('admin-list').addEventListener('change',()=>clSelect(clAdminData.recipes.find(r=>r.id===clGet('admin-list').value)));clGet('image').addEventListener('input',clPreview);clGet('limited').addEventListener('change',()=>clGet('period').classList.toggle('hidden',!clGet('limited').checked));
 clGet('admin-form').addEventListener('submit',handler(async e=>{e.preventDefault();const button=clGet('save');button.disabled=true;try{const id=clGet('id').value.trim();const date=k=>clGet(k).value?new Date(clGet(k).value+':00+09:00').toISOString():null;const body={id,revision:clRevision,name:clGet('name').value,category:clGet('category').value,description:clGet('description').value,image:clGet('image').value,published:clGet('published').checked,limited:clGet('limited').checked,startsAt:date('start'),endsAt:date('end'),ingredients:[...clGet('materials').children].map(r=>({id:r.querySelector('select').value,quantity:Number(r.querySelector('input').value)})),steps:[...clGet('steps').children].map(r=>({type:r.querySelectorAll('select')[0].value,difficulty:Number(r.querySelectorAll('select')[1].value)}))};clAdminData=await adminApi('/clothing/save','POST',body);clGet('admin-search').value='';clList(id);clSelect(clAdminData.recipes.find(r=>r.id===id));toast('服飾レシピを保存しました。');}finally{button.disabled=false;}}));
 
+
+let lentAdminData=null,lentAdminOffers=null,lentSelectedOffer=null,lentAdminRoute='';
+const lentAdminFields={
+ times:[['nightStart','閉店開始'],['nightEnd','開店'],['awayStart','留守開始'],['awayEnd','留守終了'],['napStart','昼寝開始'],['napEnd','昼寝終了']],
+ images:[['normalImage','通常'],['badImage','悪天候'],['awayImage','留守'],['napImage','昼寝'],['nightImage','深夜閉店'],['oddImage','特殊状態']],
+ gains:[['dailyLimit','1日の獲得上限',0,3],['tradeGain','素材交換',0,1],['greenhouseGain','温室商品交換',0,1],['chatGain','AI会話',0,1]],
+ unlocks:[['canHeart','ジョウロ交換に必要な♡',0,10],['chatHeart','AI自由会話に必要な♡',0,10],['wakeHeart','起こせる♡',0,10],['wakeMinutes','起こした後の営業時間（分）',1,120]],
+ penalty:[['penaltyAfter','減点開始（交換後の再要求回数）',1,20],['penalty','1回の減点pt',0,100]],
+ can:[['canIntro','交換前'],['canSuccess','交換成功'],['canRefuse1','再要求1回目'],['canRefuse2','再要求2回目'],['canRefuse3','再要求3回目'],['canRefuse4','再要求4回目以降']]
+};
+const lentCfg=k=>$('#lent-cfg-'+k),lentOffer=k=>$('#lent-offer-'+k);
+const lentMakeField=(host,key,label,type,value,min,max,options)=>{
+ const wrap=document.createElement('div'),l=document.createElement('label');l.htmlFor='lent-cfg-'+key;l.textContent=label;
+ const field=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');field.id=l.htmlFor;field.required=true;
+ if(type==='select'){field.replaceChildren(...options.map(v=>new Option(v,v)));}else if(type==='textarea'){field.rows=3;field.maxLength=max;}else{field.type=type;if(type==='number'){field.min=min;field.max=max;field.step='1';}}
+ field.value=value;wrap.append(l,field);
+ if(type==='select'){const img=document.createElement('img');img.alt='画像プレビュー';img.style.cssText='width:100%;max-width:210px;max-height:130px;object-fit:contain;margin-top:6px';const update=()=>{img.src='images/npc/lent/'+field.value;};field.onchange=update;update();wrap.append(img);}
+ host.append(wrap);
+};
+const lentRenderSettings=()=>{
+ const d=lentAdminData,c=d.config;$('#lent-admin-revision').textContent='改訂 '+d.revision;$('#lent-admin-away').checked=!!d.world?.away;
+ for(const k of ['times','images','hearts','gains','unlocks','penalty','lines','can-lines'])$('#lent-admin-'+k).replaceChildren();
+ const host=k=>$('#lent-admin-'+k);
+ for(const [k,l] of lentAdminFields.times)lentMakeField(host('times'),k,l,'time',String(Math.floor(c[k]/60)).padStart(2,'0')+':'+String(c[k]%60).padStart(2,'0'));
+ for(const [k,l] of lentAdminFields.images)lentMakeField(host('images'),k,l,'select',c[k],0,0,d.images);
+ c.thresholds.forEach((v,i)=>lentMakeField(host('hearts'),'heart-'+i,'♡'+i,'number',v,i?1:0,i?1000:0));lentCfg('heart-0').readOnly=true;
+ for(const group of ['gains','unlocks','penalty'])for(const [k,l,min,max] of lentAdminFields[group])lentMakeField(host(group),k,l,'number',c[k],min,max);
+ for(const [k,label] of [['entry','入店'],['trade','交換前'],['after','交換後']])for(const m of ['normal','bad'])lentMakeField(host('lines'),k+'-'+m,label+'・'+(m==='normal'?'通常':'不機嫌'),'textarea',c.lines[k][m].join('\n'),0,4020);
+ for(const [k,l] of lentAdminFields.can)lentMakeField(host('can-lines'),k,l,'textarea',c[k],0,300);
+ lentCfg('aiPrompt').value=c.aiPrompt;
+ const history=$('#lent-admin-history');history.replaceChildren(...d.history.map(r=>{const p=document.createElement('p');p.textContent='改訂 '+r.revision+' ／ '+(r.display_name||'管理者')+' ／ '+jstDate(r.created_at);return p;}));$('#lent-admin-test-result').textContent='';
+};
+const lentRenderOffer=offer=>{
+ lentSelectedOffer=offer||null;
+ lentOffer('id').value=offer?.id||'';lentOffer('id').readOnly=!!offer;lentOffer('name').value=offer?.title||'';
+ for(const [k,id] of [['give',offer?.give_item_id],['receive',offer?.receive_item_id]]){
+  const el=lentOffer(k);el.replaceChildren(new Option('素材を選択',''),...lentAdminOffers.materials.map(m=>new Option(m.name+'（'+m.id+'）',m.id)));
+  if(id&&![...el.options].some(o=>o.value===id))el.add(new Option(id,id));el.value=id||'';
+ }
+ lentOffer('give-qty').value=offer?.give_quantity||1;lentOffer('receive-qty').value=offer?.receive_quantity||1;lentOffer('sort').value=offer?.sort_order||0;lentOffer('enabled').checked=!!offer?.enabled;
+};
+const lentOfferList=(selected=lentSelectedOffer?.id)=>{
+ const q=$('#lent-admin-offer-search').value.trim().toLowerCase(),offers=lentAdminOffers.offers.filter(o=>(o.id+' '+o.title).toLowerCase().includes(q)),el=$('#lent-admin-offer-list');
+ el.replaceChildren(new Option('新しい交換品',''),...offers.map(o=>new Option((o.enabled?'':'［無効］')+o.title+'（'+o.id+'）',o.id)));
+ el.value=offers.some(o=>o.id===selected)?selected:(offers[0]?.id||'');lentRenderOffer(offers.find(o=>o.id===el.value));
+};
+const loadLentAdmin=async route=>{
+ lentAdminRoute=route;const offers=route==='lent-offers';
+ $('#lent-admin-title').textContent=({'lent-settings':'営業時間・画像','lent-offers':'商人の交換品','lent-affinity':'親密度・ジョウロ','lent-dialogue':'台詞・AI人格'})[route];
+ $('#lent-admin-settings-view').classList.toggle('hidden',offers);$('#lent-admin-offers-view').classList.toggle('hidden',!offers);
+ if(offers){lentAdminOffers=await adminApi('/lent');$('#lent-admin-revision').textContent='登録済み '+lentAdminOffers.offers.length+'件';$('#lent-admin-offer-search').value='';lentOfferList();return;}
+ for(const [id,show] of [['schedule',route==='lent-settings'],['presence',route==='lent-settings'],['rules',route==='lent-affinity'],['dialogue',route==='lent-dialogue'],['ai-test',route==='lent-dialogue']])$('#lent-admin-'+id).classList.toggle('hidden',!show);
+ lentAdminData=await adminApi('/lent/settings');lentRenderSettings();
+};
+bind('#lent-admin-reload',()=>adminNavigate(lentAdminRoute));
+$('#lent-admin-presence').addEventListener('submit',handler(async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button');b.disabled=true;try{await adminApi('/lent/presence','POST',{away:$('#lent-admin-away').checked});toast('留守設定を保存しました。');}finally{b.disabled=false;}}));
+$('#lent-admin-settings-form').addEventListener('submit',handler(async e=>{
+ e.preventDefault();if(!lentAdminData)return;const c=structuredClone(lentAdminData.config),route=lentAdminRoute;
+ if(route==='lent-settings'){for(const [k] of lentAdminFields.times){const [hh,mm]=lentCfg(k).value.split(':').map(Number);c[k]=hh*60+mm;}for(const [k] of lentAdminFields.images)c[k]=lentCfg(k).value;}
+ if(route==='lent-affinity'){c.thresholds=c.thresholds.map((_,i)=>Number(lentCfg('heart-'+i).value));for(const group of ['gains','unlocks','penalty'])for(const [k] of lentAdminFields[group])c[k]=Number(lentCfg(k).value);if(!confirm('必要ポイントや解放条件の変更は全住人に反映されます。現在の所持ポイントは変更しません。保存しますか？'))return;}
+ if(route==='lent-dialogue'){for(const k of ['entry','trade','after'])for(const m of ['normal','bad'])c.lines[k][m]=lentCfg(k+'-'+m).value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);for(const [k] of lentAdminFields.can)c[k]=lentCfg(k).value;c.aiPrompt=lentCfg('aiPrompt').value;}
+ const b=$('#lent-admin-save');b.disabled=true;try{const d=await adminApi('/lent/settings/save','POST',{revision:lentAdminData.revision,config:c});if(lentAdminRoute===route){lentAdminData=d;lentRenderSettings();}toast('商人設定を保存しました。');}finally{b.disabled=false;}
+}));
+$('#lent-admin-ai-test').addEventListener('submit',handler(async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button');b.disabled=true;try{const r=await adminApi('/lent/ai/test','POST',{message:$('#lent-admin-test-input').value});$('#lent-admin-test-result').textContent=r.response;}finally{b.disabled=false;}}));
+$('#lent-admin-offer-search').addEventListener('input',()=>lentOfferList());
+$('#lent-admin-offer-list').addEventListener('change',()=>lentRenderOffer(lentAdminOffers.offers.find(o=>o.id===$('#lent-admin-offer-list').value)));
+bind('#lent-admin-offer-new',()=>{$('#lent-admin-offer-list').value='';lentRenderOffer(null);});
+$('#lent-admin-offer-form').addEventListener('submit',handler(async e=>{e.preventDefault();const b=$('#lent-admin-offer-save');b.disabled=true;try{const id=lentOffer('id').value.trim();await adminApi('/lent/offers/save','POST',{id,title:lentOffer('name').value,giveItemId:lentOffer('give').value,giveQuantity:Number(lentOffer('give-qty').value),receiveItemId:lentOffer('receive').value,receiveQuantity:Number(lentOffer('receive-qty').value),enabled:lentOffer('enabled').checked,sortOrder:Number(lentOffer('sort').value),expected:lentSelectedOffer});lentAdminOffers=await adminApi('/lent');$('#lent-admin-offer-search').value='';lentOfferList(id);$('#lent-admin-revision').textContent='登録済み '+lentAdminOffers.offers.length+'件';toast('交換品を保存しました。');}finally{b.disabled=false;}}));
 // v1.0.10: one admin router; only selected data is fetched.
-const adminGroupDefaults={stats:'stats',npc:'dialogue-editor',explore:'material-editor',quest:'quest-editor',recipe:'clothing',resident:'recovery'};
-const adminPanels=['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-pyoro-panel','admin-material-panel','admin-sea-panel','admin-quest-panel','admin-clothing-panel','admin-recovery-panel'];
+const adminGroupDefaults={stats:'stats',npc:'dialogue-editor',lent:'lent-settings',explore:'material-editor',quest:'quest-editor',recipe:'clothing',resident:'recovery'};
+const adminPanels=['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-pyoro-panel','admin-material-panel','admin-sea-panel','admin-quest-panel','admin-clothing-panel','admin-recovery-panel','admin-lent-panel'];
 let adminRoute='',adminNavBusy=false,adminLastNpc='paper';
 const adminNavigate=async(route)=>{
  if(adminNavBusy||dashboardBusy||dashboardOpening){toast('処理中です。完了までお待ちください。');return;}
@@ -2985,6 +3053,7 @@ const adminNavigate=async(route)=>{
   else if(route==='dialogue-editor'){if(editorNpc()==='pyoro')await pyoroAdminShow('topics');else {await loadPaperTopics();reveal('admin-conversations-panel');}}
   else if(route==='request-editor'){if(editorNpc()==='pyoro')await pyoroAdminShow('requests');else {await loadAdminRequestEditor();reveal('admin-requests-panel');}}
   else if(route==='gift-editor'){if(editorNpc()==='pyoro')await pyoroAdminShow('gifts');else {await loadAdminGiftEditor();reveal('admin-gifts-panel');}}
+  else if(route.startsWith('lent-')){await loadLentAdmin(route);reveal('admin-lent-panel');}
   else if(route==='pyoro-foods')await pyoroAdminShow('foods');
   else if(route==='ai-editor'||route==='life'){
     const life=route==='life';$('#ai-personality-fields').classList.toggle('hidden',life);$('#ai-example-fields').classList.toggle('hidden',life);$('#ai-life-fields').classList.toggle('hidden',!life);$('#ai-test-fields').classList.toggle('hidden',life);$('#ai-profile-save').textContent=life?'生活リズムを保存':'人格設定を保存';$('#admin-ai-panel h2').textContent=life?'生活リズム':'プロフィール・AI人格';await loadAiProfile();reveal('admin-ai-panel');
