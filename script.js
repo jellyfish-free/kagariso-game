@@ -2132,15 +2132,18 @@ bind('#conversation-history-back',async()=>{
 document.querySelectorAll('[data-back]').forEach(el=>el.addEventListener('click',handler(async()=>{const page=el.dataset.back;if(page==='hall'){if(el.id==='npc-back'&&npcReturn==='cave')await openCave(selectedCaveSection);else await openHall();}else if(page==='npc')await openNpc(npcReturn);})));
 
 // 管理者セッションは住人セッションと混在させない。
+let adminWritePending=0;
 const adminApi=async(path,method='GET',body,overrideToken=null)=>{
+  const write=method!=='GET';if(write)adminWritePending++;try{
   const auth=overrideToken===null?adminToken:overrideToken;
   const response=await fetch(`${API}/api/admin${path}`,{method,headers:{...(auth?{'Authorization':`Bearer ${auth}`} : {}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   const data=await response.json().catch(()=>({error:'応答を読み取れませんでした。'}));
   if(!response.ok){
-    if(response.status===401&&path!=='/login'){clearActivity();clearOverview();statsSeq++;statsData=null;$('#stats-content').replaceChildren();$('#stats-resident').replaceChildren(new Option('全住人',''));$('#stats-scope').textContent='';adminToken='';sessionStorage.removeItem(ADMIN_SESSION_KEY);show('admin-login');}
+    if(response.status===401&&path!=='/login'){clearActivity();clearOverview();statsSeq++;statsData=null;statsForestData=null;statsSeaData=null;statsOtherFilters=null;$('#stats-excel').disabled=true;$('#stats-content').replaceChildren();$('#stats-resident').replaceChildren(new Option('全住人',''));$('#stats-scope').textContent='';adminToken='';sessionStorage.removeItem(ADMIN_SESSION_KEY);show('admin-login');}
     throw new Error(data.error||'管理者の操作に失敗しました。');
   }
   return data;
+  }finally{if(write)adminWritePending--;}
 };
 const adminReturn=async()=>{clearAdminRecovery();if(token)await openHall();else show('auth');};
 bind('#open-admin-login',async()=>{
@@ -2164,7 +2167,7 @@ $('#admin-setup-form').addEventListener('submit',handler(async e=>{
   },'');$('#admin-setup-form').reset();toast(result.message);
 }));
 bind('#admin-logout',async()=>{clearAdminRecovery();
-  try{await adminApi('/logout','POST',{});}finally{adminToken='';clearActivity();clearOverview();statsSeq++;statsData=null;$('#stats-content').replaceChildren();$('#stats-resident').replaceChildren(new Option('全住人',''));$('#stats-scope').textContent='';$('#stats-from').value='';$('#stats-to').value='';statsSort.clear();questData=null;questPlan=[];questDirty=false;sessionStorage.removeItem(ADMIN_SESSION_KEY);show('admin-login');}
+  try{await adminApi('/logout','POST',{});}finally{adminToken='';clearActivity();clearOverview();statsSeq++;statsData=null;statsForestData=null;statsSeaData=null;statsOtherFilters=null;$('#stats-excel').disabled=true;$('#stats-content').replaceChildren();$('#stats-resident').replaceChildren(new Option('全住人',''));$('#stats-scope').textContent='';$('#stats-from').value='';$('#stats-to').value='';statsSort.clear();questData=null;questPlan=[];questDirty=false;sessionStorage.removeItem(ADMIN_SESSION_KEY);show('admin-login');}
 });
 const adminConditionOptions=[['any','条件なし'],['hungry','空腹'],['not_hungry','空腹でない'],['full','満腹'],['sleepy','眠そう'],['resting','休憩中'],['awake','活動中'],['happy','ご機嫌'],['angry','不機嫌'],['sad','悲しい'],['hall','ホール'],['cave','洞窟'],['morning','朝'],['day','昼'],['night','夜'],['affinity3','♡3以上'],['affinity5','♡5以上'],['weather_verified','天気連動（未対応）']];
 const adminCategoryOptions=[['daily','日常'],['food','食べ物'],['explore','探索'],['social','住人との交流'],['health','体調'],['weather','天気'],['chat','雑談'],['special','感情・特別'],['play','遊び'],['memory','思い出'],['personality','NPC固有'],['language','言葉'],['sleep','睡眠'],['mood','気分'],['location','場所'],['relationship','関係性']];
@@ -2215,28 +2218,16 @@ const appendDonationControls=(form,input,submit)=>{
  form.classList.add('rate-donation');const make=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary small';b.textContent=label;b.disabled=Number(input.max)<1;b.onclick=()=>{input.value=String(Math.max(1,Math.min(Number(input.max),fn(Number(input.value)||1))));input.dispatchEvent(new Event('input',{bubbles:true}));};return b;};
  form.append(make('−10',v=>v-10),input,make('＋10',v=>v+10),make('最大',()=>Number(input.max)),submit);
 };
+const loadPaperTopics=async()=>{
+ const data=await adminApi('/topics?npc=paper');adminTopicsCache=data.topics||[];
+ adminSelected=structuredClone(adminTopicsCache.find(t=>t.id===adminSelected?.id)||adminTopicsCache[0]||blankAdminTopic());adminEditForm();adminList();
+};
 const openAdminEditor=async()=>{
- $('#admin-clothing-panel').classList.add('hidden');
- clearAdminRecovery();$('#admin-recovery-panel').classList.add('hidden');
- $('#admin-sea-panel').classList.add('hidden');
- $('#admin-pyoro-panel').classList.add('hidden');
- $('#admin-stats-panel').classList.add('hidden');
- $('#admin-quest-panel').classList.add('hidden');
- $('#admin-material-panel').classList.add('hidden');
- $('#admin-ai-panel').classList.add('hidden');
- $('#admin-gifts-panel').classList.add('hidden');
- $('#admin-requests-panel').classList.add('hidden');
- $('#admin-conversations-panel').classList.remove('hidden');
-  const me=await adminApi('/me');
-  $('#admin-logged-name').textContent=me.admin.displayName;syncAdminNpc();
-  const data=await adminApi('/topics?npc=paper');adminTopicsCache=data.topics||[];
-  adminSelected=structuredClone(adminTopicsCache.find(t=>t.id===adminSelected?.id)||adminTopicsCache[0]||blankAdminTopic());
-  adminEditForm();adminList();show('admin-editor');
-  if($('#admin-npc-target').value==='pyoro')await pyoroAdminShow(pyoroAdminSection);
+ const me=await adminApi('/me');$('#admin-logged-name').textContent=me.admin.displayName;show('admin-editor');await adminNavigate('stats');
 };
 $('#admin-topic-search').addEventListener('input',adminList);
 bind('#admin-topic-new',()=>{adminSelected=blankAdminTopic();adminEditForm();adminList();});
-bind('#admin-topic-refresh',openAdminEditor);
+bind('#admin-topic-refresh',loadPaperTopics);
 bind('#admin-reply-add',()=>{
   if(adminSelected.replies.length>=8)throw new Error('返答は8種類までです。');
   adminSelected.replies.push({when:'any',text:''});adminReplies();adminPreview();
@@ -2316,21 +2307,6 @@ const loadAdminRequestEditor=async()=>{
   adminRequestSelected=structuredClone(adminRequestsCache.find(x=>x.key===adminRequestSelected?.key)||adminRequestsCache[0]||blankAdminRequest());
   adminRequestForm();adminRequestListRender();
 };
-bind('#admin-show-request-editor',async()=>{
- $('#admin-stats-panel').classList.add('hidden');
- $('#admin-quest-panel').classList.add('hidden');
- $('#admin-material-panel').classList.add('hidden');
- $('#admin-ai-panel').classList.add('hidden');
-  $('#admin-gifts-panel').classList.add('hidden');$('#admin-requests-panel').classList.remove('hidden');$('#admin-conversations-panel').classList.add('hidden');
-  await loadAdminRequestEditor();
-});
-bind('#admin-show-dialogue-editor',()=>{
- $('#admin-stats-panel').classList.add('hidden');
- $('#admin-quest-panel').classList.add('hidden');
- $('#admin-material-panel').classList.add('hidden');
- $('#admin-ai-panel').classList.add('hidden');
-  $('#admin-gifts-panel').classList.add('hidden');$('#admin-requests-panel').classList.add('hidden');$('#admin-conversations-panel').classList.remove('hidden');
-});
 $('#admin-request-search').addEventListener('input',adminRequestListRender);
 bind('#admin-request-new',()=>{adminRequestSelected=blankAdminRequest();adminRequestForm();adminRequestListRender();});
 bind('#admin-request-refresh',loadAdminRequestEditor);
@@ -2379,14 +2355,6 @@ const loadAdminGiftEditor=async()=>{
  adminGiftSelected=structuredClone(adminGiftCache.find(g=>g.itemId===adminGiftSelected?.itemId)||adminGiftCache[0]||newAdminGift());
  adminGiftForm();adminGiftListRender();
 };
-bind('#admin-show-gift-editor',async()=>{
- $('#admin-stats-panel').classList.add('hidden');
- $('#admin-quest-panel').classList.add('hidden');
- $('#admin-material-panel').classList.add('hidden');
- $('#admin-ai-panel').classList.add('hidden');
- $('#admin-conversations-panel').classList.add('hidden');$('#admin-requests-panel').classList.add('hidden');$('#admin-gifts-panel').classList.remove('hidden');
- await loadAdminGiftEditor();
-});
 $('#admin-gift-search').addEventListener('input',adminGiftListRender);
 for(const field of ['#admin-gift-image','#admin-gift-name'])$(field).addEventListener('input',adminGiftPreview);
 bind('#admin-gift-new',()=>{adminGiftSelected=newAdminGift();adminGiftForm();adminGiftListRender();});
@@ -2480,15 +2448,11 @@ const loadAiProfile=async()=>{
  for(const k of aiProfileFields)$('#ai-profile-'+k).value=profile[k];
  $('#ai-profile-examples').value=profile.examples.map(e=>e.user+'\t'+e.assistant).join('\n');
 };
-bind('#admin-show-ai-editor',async()=>{
- for(const id of ['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-material-panel','admin-quest-panel'])$('#'+id).classList.add('hidden');
- $('#admin-pyoro-panel').classList.add('hidden');$('#admin-sea-panel').classList.add('hidden');$('#admin-recovery-panel').classList.add('hidden');$('#admin-ai-panel').classList.remove('hidden');await loadAiProfile();
-});
 bind('#ai-profile-reload',loadAiProfile);
 $('#ai-profile-form').addEventListener('submit',handler(async e=>{
  e.preventDefault();if(aiLoadedNpc!==editorNpc())return;const body={revision:aiProfileRevision,npcId:aiLoadedNpc};for(const k of aiProfileFields)body[k]=$('#ai-profile-'+k).value;
  body.examples=$('#ai-profile-examples').value.split(/\r?\n/).filter(x=>x.trim()).map(line=>{const [user,...parts]=line.split('\t');return {user,assistant:parts.join('\t')};});
- await adminApi('/ai-profile/save','POST',body);await loadAiProfile();toast('AI人格を保存しました。');
+ const b=$('#ai-profile-save');b.disabled=true;try{await adminApi('/ai-profile/save','POST',body);await loadAiProfile();toast('設定を保存しました。');}finally{b.disabled=false;}
 }));
 $('#ai-profile-test-form').addEventListener('submit',handler(async e=>{
  e.preventDefault();const b=e.currentTarget.querySelector('button');b.disabled=true;
@@ -2525,7 +2489,6 @@ const renderRates=()=>{
  }
 };
 const loadRates=async()=>{const seq=++rateLoadVersion;rateData=null;renderRates();const [data,coverage]=await Promise.all([adminApi('/material-rates?section='+encodeURIComponent($('#rates-area').value)+'&spot='+encodeURIComponent($('#rates-spot').value)),adminApi('/material-rates/coverage')]);if(seq!==rateLoadVersion)return;rateData=data;rateCoverage=coverage;renderRates();};
-bind('#admin-show-material-editor',async()=>{for(const id of ['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-quest-panel'])$('#'+id).classList.add('hidden');$('#admin-material-panel').classList.remove('hidden');rateAreas=(await adminApi('/material-rates/areas')).areas;$('#rates-area').replaceChildren(...rateAreas.map(a=>new Option(a.name,a.id)));rateSpotOptions();await loadRates();});
 $('#rates-area').addEventListener('change',handler(async()=>{rateSpotOptions();await loadRates();}));$('#rates-spot').addEventListener('change',handler(loadRates));bind('#rates-reload',loadRates);bind('#rates-reset',()=>{if(!rateData)return;rateData.groups=JSON.parse(JSON.stringify(rateData.initialGroups));renderRates();});
 $('#rates-form').addEventListener('submit',handler(async e=>{e.preventDefault();if(!rateData)return;const sectionId=Number($('#rates-area').value),spotId=$('#rates-spot').value;const b=e.currentTarget.querySelector('button[type=submit]');b.disabled=true;try{const rates=Object.fromEntries(Object.entries(rateData.groups).map(([k,items])=>[k,Object.fromEntries(items.map(m=>[m.id,m.value]))]));const warnings=rateWarnings();if(warnings.length&&!window.confirm('入手困難になる可能性のある必要素材：\n'+warnings.join('\n')+'\nそれでも保存しますか？'))return;await adminApi('/material-rates/save','POST',{sectionId,spotId,revision:rateData.revision,rates});await loadRates();toast('出現頻度を保存しました。');}finally{b.disabled=false;}}));
 bind('#rates-audit',async()=>{const {history}=await adminApi('/material-rates/audit');$('#rates-audit-list').replaceChildren(...history.map(r=>{const p=document.createElement('p');p.textContent=`${r.section_id>100?"森 "+(r.section_id-100):"洞窟 "+r.section_id} / ${r.spot_id} / 改訂 ${r.revision} / ${r.display_name} / ${jstDate(r.created_at)}`;return p;}));});
@@ -2556,7 +2519,6 @@ const renderQuest=()=>{
 };
 const setQuestData=data=>{const old=questArea();questData=data;questPlan=structuredClone(data.plan);questDirty=false;$('#quest-area').replaceChildren(...data.areas.map(a=>new Option(a.name,a.id)));if(data.areas.some(a=>a.id===old))$('#quest-area').value=String(old);$('#quest-history').replaceChildren(...data.history.map(h=>{const d=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('p');s.textContent=`改訂 ${h.revision} ／ ${h.display_name||'管理者'} ／ ${jstDate(h.created_at)}`;p.textContent=JSON.parse(h.plan_json).map(r=>`第${r.sectionId}区画 ${questName(r.id)}：${r.needed}個`).join('\n');p.style.whiteSpace='pre-line';d.append(s,p);return d;}));renderQuest();};
 const loadQuest=async()=>{if(questLoading)return;questLoading=true;try{setQuestData(await adminApi('/cave-quest'));}finally{questLoading=false;}};
-bind('#admin-show-quest-editor',async()=>{for(const id of ['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-material-panel'])$('#'+id).classList.add('hidden');$('#admin-quest-panel').classList.remove('hidden');if($('#quest-kind').value==='build'){if(!buildEditorDirty)await loadBuildEditor();}else if(!questData||!questDirty)await loadQuest();});
 $('#quest-area').addEventListener('change',renderQuest);
 bind('#quest-add',()=>{if(!questData||questLoading)return;const id=$('#quest-add-item').value;if(id&&!questPlan.some(r=>r.sectionId===questArea()&&r.id===id)){questPlan.push({sectionId:questArea(),id,needed:10});questDirty=true;renderQuest();}});
 const scaleQuest=all=>{if(!questData||questLoading)return;const n=Number($('#quest-factor').value);if(!Number.isFinite(n)||n<0.1||n>10){toast('倍率は0.1〜10です。');return;}if(!confirm(`現在の編集値を ${n} 倍しますか？`))return;for(const r of questPlan)if(all||r.sectionId===questArea())r.needed=Math.max(1,Math.min(100000,Math.round(r.needed*n)));questDirty=true;renderQuest();};
@@ -2588,8 +2550,8 @@ const statsPrefixes=['overview','stats','activity'];
 let dashboardBusy=false,dashboardOpening=false;
 const dashboardDates=(now=Date.now())=>({from:new Date(now+9*3600000-2*86400000).toISOString().slice(0,10),to:new Date(now+9*3600000).toISOString().slice(0,10)});
 const dashboardDefault=(prefix)=>{const d=dashboardDates();$('#'+prefix+'-from').value=d.from;$('#'+prefix+'-to').value=d.to;$('#'+prefix+'-resident').value='';if(prefix==='activity')$('#activity-npc').value='';};
-const dashboardControls=()=>{const busy=dashboardBusy||dashboardOpening;for(const p of statsPrefixes){for(const suffix of ['refresh','reset','from','to','resident'])$('#'+p+'-'+suffix).disabled=busy;}$('#activity-npc').disabled=busy;$('#admin-show-stats').disabled=busy;};
-const dashboardClear=(prefix)=>{if(prefix==='overview'){overviewSeq++;overviewData=null;overviewSheets=[];$('#overview-excel').disabled=true;}else if(prefix==='stats'){statsSeq++;statsData=null;statsSeaData=null;$('#stats-area').replaceChildren(new Option('全区画','0'));statsSpots();}else{activitySeq++;activityData=null;}$('#'+prefix+'-content').replaceChildren();$('#'+prefix+'-scope').textContent='期間・対象を設定し、集計ボタンを押してください。';};
+const dashboardControls=()=>{const busy=dashboardBusy||dashboardOpening;for(const p of statsPrefixes){for(const suffix of ['refresh','reset','from','to','resident'])$('#'+p+'-'+suffix).disabled=busy;}$('#activity-npc').disabled=busy;$('#stats-region').disabled=busy;$('#admin-show-stats').disabled=busy||adminNavBusy;};
+const dashboardClear=(prefix)=>{if(prefix==='overview'){overviewSeq++;overviewData=null;overviewSheets=[];$('#overview-excel').disabled=true;}else if(prefix==='stats'){statsSeq++;statsData=null;statsSeaData=null;statsForestData=null;statsOtherFilters=null;$('#stats-excel').disabled=true;$('#stats-area').replaceChildren(new Option('全区画','0'));statsSpots();}else{activitySeq++;activityData=null;}$('#'+prefix+'-content').replaceChildren();$('#'+prefix+'-scope').textContent='期間・対象を設定し、集計ボタンを押してください。';};
 const dashboardReset=(prefix)=>{if(dashboardBusy||dashboardOpening)return;dashboardDefault(prefix);dashboardClear(prefix);statsSort.clear();};
 const dashboardManual=async(prefix,load)=>{
  if(dashboardBusy||dashboardOpening||!adminToken)return;
@@ -2604,7 +2566,7 @@ const dashboardSequential=async(paths)=>{const auth=adminToken,results=[];for(co
 const dashboardOpen=async()=>{
  if(dashboardBusy||dashboardOpening)return;
  for(const id of ['admin-clothing-panel','admin-sea-panel','admin-pyoro-panel','admin-recovery-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-material-panel','admin-quest-panel'])$('#'+id).classList.add('hidden');
- $('#admin-stats-panel').classList.remove('hidden');showStatsTab('overview');statsSort.clear();
+ $('#admin-stats-panel').classList.remove('hidden');showStatsTab('overview');syncStatsRegion();statsSort.clear();
  for(const p of statsPrefixes){dashboardDefault(p);dashboardClear(p);$('#'+p+'-resident').replaceChildren(new Option('全住人',''));}
  $('#activity-npc').replaceChildren(new Option('全NPC',''));
  dashboardOpening=true;dashboardControls();const auth=adminToken;
@@ -2631,15 +2593,15 @@ const renderStats=()=>{
  const pct=(x,y)=>y?(100*x/y).toFixed(2)+'%':'—';const num=x=>Number(x).toLocaleString('ja-JP');
  const peopleRows=d.residents.filter(r=>people.has(r.id)).map(r=>[r.name,num(statsSum(a.filter(x=>x.resident_id===r.id),'attempts')),spot?'—':num(statsSum(don.filter(x=>x.resident_id===r.id),'quantity'))]);
  const materials=d.catalog.map(m=>{const rows=g.filter(x=>x.item_id===m.id);return [m.name,'★'+m.rarity,num(statsSum(rows,'quantity')),pct(statsSum(rows,'hits'),n),spot?'—':num(statsSum(don.filter(x=>x.item_id===m.id),'quantity'))];});
- const milestones=d.areas.map(ar=>{const exact=d.milestones.find(x=>x.section_id===ar.id)?.created_at;const last=ar.id===5&&d.progress?.rescued?d.progress.updated_at:null;const t=exact||last;return [ar.name,num(statsSum(d.requirements.filter(x=>x.section_id===ar.id),'needed')),num(statsSum(d.requirements.filter(x=>x.section_id===ar.id),'donated')),num(statsSum(d.plan.filter(x=>x.sectionId===ar.id),'needed')),t?jstDate(t):'未記録',t?statsSpan(start,t):'—'];});
+ 
  const rateRows=[];for(const ar of d.areas.filter(x=>!section||x.id===section))for(const s of ar.spots.filter(x=>!spot||x.id===spot)){const local=a.filter(x=>x.section_id===ar.id&&x.spot_id===s.id),count=statsSum(local,'attempts');const rare=s.groups.rare,none=rare.reduce((v,r)=>v*(1-r.value/100),1),normal=s.groups.normal,weight=statsSum(normal,'value');for(const m of d.catalog){const r=rare.find(x=>x.id===m.id),q=normal.find(x=>x.id===m.id);if(!r&&!q&&!s.groups.chest.some(x=>x.id===m.id))continue;const hits=statsSum(g.filter(x=>x.section_id===ar.id&&x.spot_id===s.id&&x.item_id===m.id),'hits');const direct=r?r.value:weight?100*none*.74*(q?.value||0)/weight:0;rateRows.push([ar.name+' / '+s.name,m.name,direct.toFixed(2)+'%',pct(hits,count),num(count)]);}}
- const live=statsSum(d.requirements,'needed'),next=statsSum(d.plan,'needed');const rescued=d.rescuedAt;
+
  const dayMap=new Map();for(const r of (d.daily||[]).filter(filter))dayMap.set(r.day,(dayMap.get(r.day)||0)+Number(r.attempts));
  const dayRows=[...dayMap].sort((a,b)=>a[0].localeCompare(b[0]));
  const charts=`<div class="stats-charts">${statsBars('区画別採取回数',d.areas.filter(x=>!section||x.id===section).map(x=>[x.name,statsSum(a.filter(y=>y.section_id===x.id),'attempts')]))}${statsBars('素材獲得数 上位10件',d.catalog.map(m=>[m.name,statsSum(g.filter(x=>x.item_id===m.id),'quantity')]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,10))}${statsBars('日別採取回数（直近30活動日・JST）',dayRows.slice(-30))}${statsBars('採取結果別', [['通常・希少素材','item'],['宝箱','chest'],['イベント','event'],['空振り','empty']].map(([label,key])=>[label,statsSum(a.filter(x=>x.outcome===key),'attempts')]))}</div>`;
  $('#stats-scope').textContent=`適用中：${d.filters?.from||'開始'} ～ ${d.filters?.to||'現在'} / ${d.residents.find(x=>x.id===d.filters?.resident)?.name||'全住人'}（JST）`;
 
- $('#stats-content').innerHTML=`<p class="stats-note">旧ログは複数獲得時の先頭素材のみ（全体で ${num(d.legacyCount)} 件の旧方式獲得ログ）。獲得数・獲得率は記録上の下限です。納品は採取場所で絞れないため、場所指定時は非表示。</p><div class="stats-kpis">${[['参加住人',people.size+'人'],['採取回数',num(n)+'回'],['獲得記録数',num(statsSum(g,'quantity'))+'個'],['共同納品',spot?'—':num(statsSum(don,'quantity'))+'個'],['素材獲得のあった採取',pct(statsSum(a.filter(x=>['item','chest'].includes(x.outcome)),'attempts'),n)],['現行→次回必要数（全体）',num(live)+' → '+num(next)]].map(([k,v])=>`<div><small>${safe(k)}</small><strong>${safe(v)}</strong></div>`).join('')}</div><p>必要総数の比率：${live?(next/live).toFixed(2):'—'}倍。前回5人・約5時間を基準とした10人での目安：${live?(2.5*next/live).toFixed(1):'—'}時間（人数・採取効率が比例する仮定。実測値ではありません）。</p><p>全期間の最初の採取 ${safe(jstDate(start))} ／ 最初の救出物語 ${safe(jstDate(rescued))} ／ 経過 ${safe(statsSpan(start,rescued))}（全体指標・実働時間ではありません）</p>`+charts+statsTable('日別採取回数（JST）',['日付','採取回数'],dayRows)+statsTable('区画進捗（全区画・期間／住人指定対象外）',['区画','必要数','納品済','次回必要数','開拓完了日時','開始からの経過'],milestones)+statsTable('住人別（管理者専用）',['住人','採取回数','納品個数'],peopleRows)+statsTable('素材別',['素材','レア度','獲得記録数','記録上の獲得率','納品数'],materials)+`<p class="stats-note">設定率は現在の通常・★5抽選のみ（宝箱を含まない）。実績は宝箱も含む選択期間の記録。途中の設定変更や旧ログがあるので単純比較はできません。</p>`+statsTable('採取場所別・設定と実績',['場所','素材','現在の直接採取率','記録上の獲得率','採取回数'],rateRows);
+ $('#stats-content').innerHTML=`<p class="stats-note">旧ログは複数獲得時の先頭素材のみ（選択期間・住人の旧方式獲得ログ）。獲得数・獲得率は記録上の下限です。納品は採取場所で絞れないため、場所指定時は非表示。</p><div class="stats-kpis">${[['参加住人',people.size+'人'],['採取回数',num(n)+'回'],['獲得記録数',num(statsSum(g,'quantity'))+'個'],['共同納品',spot?'—':num(statsSum(don,'quantity'))+'個'],['素材獲得のあった採取',pct(statsSum(a.filter(x=>['item','chest'].includes(x.outcome)),'attempts'),n)]].map(([k,v])=>`<div><small>${safe(k)}</small><strong>${safe(v)}</strong></div>`).join('')}</div>`+charts+statsTable('日別採取回数（JST）',['日付','採取回数'],dayRows)+statsTable('住人別（管理者専用）',['住人','採取回数','納品個数'],peopleRows)+statsTable('素材別',['素材','レア度','獲得記録数','記録上の獲得率','納品数'],materials)+`<p class="stats-note">設定率は現在の通常・★5抽選のみ（宝箱を含まない）。実績は宝箱も含む選択期間の記録。途中の設定変更や旧ログがあるので単純比較はできません。</p>`+statsTable('採取場所別・設定と実績',['場所','素材','現在の直接採取率','記録上の獲得率','採取回数'],rateRows);
  const sea=statsSeaData;
  if(sea){const n=sea.summary;
   $('#stats-content').insertAdjacentHTML('beforeend',
@@ -2650,14 +2612,44 @@ const renderStats=()=>{
     '</section>');
  }
 };
-let statsSeaData=null;
-const loadStats=async()=>{const seq=++statsSeq,b=$('#stats-refresh');b.disabled=true;try{const query=new URLSearchParams({from:$('#stats-from').value,to:$('#stats-to').value,resident:$('#stats-resident').value});const [d,sea]=await dashboardSequential(['/cave-statistics?'+query,'/sea-statistics?'+query]);if(seq!==statsSeq||!adminToken)return;statsSeaData=sea;const old=$('#stats-area').value,spot=$('#stats-spot').value;statsData=d;$('#stats-resident').replaceChildren(new Option('全住人',''),...d.residents.map(r=>new Option(r.name,r.id)));$('#stats-resident').value=d.filters?.resident||'';$('#stats-area').replaceChildren(new Option('全区画','0'),...d.areas.map(x=>new Option(x.name,x.id)));$('#stats-area').value=old||'0';statsSpots();if([...$('#stats-spot').options].some(x=>x.value===spot))$('#stats-spot').value=spot;renderStats();}finally{b.disabled=false;}};
-bind('#admin-show-stats',dashboardOpen);
-bind('#stats-refresh',()=>dashboardManual('stats',loadStats));
-bind('#stats-reset',()=>dashboardReset('stats'));
-$('#stats-content').addEventListener('click',handler(async e=>{const b=e.target.closest('button');if(!b||!statsData||!adminToken)return;if(b.classList.contains('stats-export'))statsDownload(b.parentElement.querySelector('table'),b.dataset.title);if(b.classList.contains('stats-sort')){const title=b.dataset.title,col=Number(b.dataset.col),prev=statsSort.get(title);statsSort.set(title,{col,dir:prev?.col===col?-prev.dir:1});renderStats();}}));
+let statsSeaData=null,statsForestData=null,statsOtherFilters=null;
+const renderExploration=()=>{
+ const region=$('#stats-region').value;
+ if(region==='cave'){renderStats();return;}
+ const host=$('#stats-content');
+ if(region==='forest'&&statsForestData){
+  const d=statsForestData,rows=d.rows,areas=d.areas,cat=d.catalog;
+  const sum=(r,k)=>statsSum(r,k);
+  const mat=cat.map(m=>[m.name,'★'+m.rarity,sum(rows.filter(r=>r.item_id===m.id),'quantity'),sum(rows.filter(r=>r.item_id===m.id),'hits')]);
+  const areaSummary=areas.map(a=>{const r=rows.filter(x=>x.area_id===a.id);return [a.name,sum(r,'hits'),sum(r,'quantity')];});
+  const loc=areas.flatMap(a=>a.spots.map(p=>{const r=rows.filter(x=>x.area_id===a.id&&x.spot_id===p.id);return [a.name,p.name,sum(r,'hits'),sum(r,'quantity')];}));
+  const odds=areas.flatMap(a=>a.spots.flatMap(p=>{const r=rows.filter(x=>x.area_id===a.id&&x.spot_id===p.id),n=sum(r,'hits'),g=p.groups,weight=sum(g.normal,'value');let rest=1;const pr=new Map();for(const m of g.rare){pr.set(m.id,rest*m.value/100);rest*=1-m.value/100;}for(const m of g.normal)pr.set(m.id,weight?rest*m.value/weight:0);return [...new Set([...pr.keys(),...r.map(x=>x.item_id)])].map(id=>[a.name,p.name,cat.find(m=>m.id===id)?.name||id,((pr.get(id)||0)*100).toFixed(2)+'%',n?(100*sum(r.filter(x=>x.item_id===id),'hits')/n).toFixed(2)+'%':'—',n]);}));
+  host.innerHTML=statsBars('森・素材獲得数',mat.map(r=>[r[0],r[2]]))+statsTable('森・素材別',['素材','レア度','獲得個数','獲得回数'],mat)+statsTable('森・区画別',['区画','記録回数','獲得個数'],areaSummary)+statsTable('森・採取場所別',['区画','場所','記録回数','獲得個数'],loc)+statsTable('森・設定と実績',['区画','場所','素材','現在の設定率','記録上の獲得率','記録回数'],odds);
+ }else if(region==='sea'&&statsSeaData){
+  const d=statsSeaData,n=d.summary,names=new Map([...$('#stats-resident').options].map(o=>[o.value,o.textContent]));
+  host.innerHTML=statsTable('海・釣り概要',['項目','回数'],[['挑戦',n.attempts],['成功',n.won],['失敗',n.lost],['中断',n.cancelled],['進行中',n.active],['みみず使用',n.worm],['挑戦住人数',n.uniqueResidents||0],['成功率（決着済み）',n.won+n.lost?(100*n.won/(n.won+n.lost)).toFixed(2)+'%':'—']])+statsTable('海・住人別',['住人','挑戦','成功','失敗','中断','進行中','みみず使用'],d.residents.map(r=>[names.get(r.residentId)||'不明',r.attempts,r.won,r.lost,r.cancelled,r.active,r.worm]))+statsTable('海・日別',['日付','挑戦','成功','失敗','中断','進行中','みみず使用'],d.daily.map(r=>[r.day,r.attempts,r.won,r.lost,r.cancelled,r.active,r.worm]))+statsTable('海・レア度別釣果',['レア度','成功回数'],d.rarities.map(r=>['★'+r.rarity,r.count]))+statsTable('海・釣果別',['釣果','成功回数'],d.catches.map(r=>[r.name,r.count]));
+ }
+};
+const syncStatsRegion=()=>{const cave=$('#stats-region').value==='cave';$('#stats-area-label').classList.toggle('hidden',!cave);$('#stats-spot-label').classList.toggle('hidden',!cave);};
+const loadStats=async()=>{
+ const seq=++statsSeq,region=$('#stats-region').value,q=new URLSearchParams({from:$('#stats-from').value,to:$('#stats-to').value,resident:$('#stats-resident').value});if(region==='cave')q.set('active','1');
+ const d=await adminApi('/'+region+'-statistics?'+q);if(seq!==statsSeq||!adminToken)return;
+ statsOtherFilters=Object.fromEntries(q);$('#stats-scope').textContent='適用中：'+q.get('from')+' ～ '+q.get('to')+' / '+($('#stats-resident').selectedOptions[0]?.textContent||'全住人')+'（JST）';
+ if(region==='cave'){statsData=d;$('#stats-area').replaceChildren(new Option('全区画','0'),...d.areas.map(x=>new Option(x.name,x.id)));statsSpots();}
+ if(region==='forest')statsForestData=d;if(region==='sea')statsSeaData=d;renderExploration();$('#stats-excel').disabled=false;
+};
+bind('#stats-refresh',()=>dashboardManual('stats',loadStats));bind('#stats-reset',()=>dashboardReset('stats'));
+$('#stats-region').addEventListener('change',()=>{syncStatsRegion();dashboardClear('stats');statsSort.clear();});
+$('#stats-content').addEventListener('click',handler(async e=>{
+ const b=e.target.closest('button');if(!b||!adminToken||!statsOtherFilters)return;
+ if(b.classList.contains('stats-export')){
+  const table=b.parentElement.querySelector('table');
+  if($('#stats-region').value==='cave'&&statsData){statsDownload(table,b.dataset.title);return;}
+  const f=statsOtherFilters,lines=[...table.rows].map((r,i)=>[...r.cells].map(c=>c.dataset.export??c.textContent.trim()).concat(i===0?['集計期間（JST）','住人条件']:[f.from+'〜'+f.to,$('#stats-resident').selectedOptions[0]?.textContent||'全住人']).map(statsCsvCell).join(','));
+  saveOverviewFile(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),b.dataset.title+'.csv');
+ }else if(b.classList.contains('stats-sort')){const title=b.dataset.title,col=Number(b.dataset.col),prev=statsSort.get(title);statsSort.set(title,{col,dir:prev?.col===col?-prev.dir:1});renderExploration();}
+}));
 $('#stats-area').addEventListener('change',()=>{statsSpots();renderStats();});$('#stats-spot').addEventListener('change',renderStats);
-
 // v0.15.10: separate activity analytics tab; no changes to gameplay or stored data.
 let activityData=null,activitySeq=0;
 const activityLabels={gather:'採取',donate:'共同納品操作',chat:'選択式会話',ai:'自由会話記録',feed:'食事',lesson:'言葉の学習',request:'お願い受注',complete:'お願い達成',cancel:'お願い取消',requestDonate:'お願い納品操作',npcGift:'NPC返礼品受取',send:'住人への贈り物送付',receive:'住人からの贈り物受取'};
@@ -2678,7 +2670,7 @@ const renderActivity=()=>{
  const quotaRows=d.quota.map(r=>[r.day,names.get(r.resident_id)||'不明',npcNames.get(r.npc_id)||r.npc_id,Number(r.used)]);
  $('#activity-scope').textContent=`適用中：${scope.from||'開始'} ～ ${scope.to||'現在'} / ${names.get(scope.resident)||'全住人'} / ${npcNames.get(scope.npc)||'全NPC'}（JST）`;
  const kpis=[['登録住人（現在・全体）',d.residents.length+'人'],['活動記録のある住人',active.size+'人'],['選択式会話',activitySum(events.filter(r=>r.key==='chat'))+'回'],['自由会話記録',activitySum(events.filter(r=>r.key==='ai'))+'件'],['AI使用枠消費',d.quota.reduce((s,r)=>s+Number(r.used),0)+'回'],['食事',activitySum(events.filter(r=>r.key==='feed'))+'回']];
- $('#activity-content').innerHTML=`<p class="stats-note">活動人数は選択期間に記録がある住人の重複なし人数。ログイン人数・滞在時間ではありません。NPC指定時は探索・住人間贈り物を除外。採取や納品と会話の操作数は所要時間を表しません。</p><div class="stats-kpis">${kpis.map(([k,v])=>`<div><small>${safe(k)}</small><strong>${safe(v)}</strong></div>`).join('')}</div><div class="stats-charts">${statsBars('機能別操作数',totals)}${statsBars('日別活動住人数（直近30活動日）',daily.slice(-30).map(r=>[r[0],r[1]]))}${statsBars('親密度分布（現在・出会い済み関係）',Array.from({length:10},(_,i)=>['♥'+(i+1),rel.filter(r=>Number(r.affinity)===i+1).length]))}</div>`+statsTable('住人別活動',['住人','活動日数',...metrics.map(k=>activityLabels[k]),'期間内最終活動（JST）'],byPerson)+statsTable('日別活動（JST）',['日付','活動住人数',...metrics.map(k=>activityLabels[k])],daily)+statsTable('NPC別交流（親密度・名前は現在値）',['NPC','交流住人数','選択式会話','自由会話記録','食事','言葉学習','お願い受注','達成','取消','返礼品受取','平均親密度','名前を覚えた住人数'],npcRows.map(r=>r.map((x,i)=>i===10?(x===null?'—':Number(x).toFixed(2)):x)))+statsTable('現在の親密度（期間指定対象外）',['住人','NPC','親密度ポイント','親密度レベル'],affRows)+`<p class="stats-note">自由会話記録には定型の名前応答も含まれます。AI使用枠消費は呼び出し成功回数ではなく、失敗や定型応答も含む枠の予約記録です。名前は現在覚えている人数のみ。会話本文・名前の内容は取得しません。</p>`+statsTable('AI使用枠（日別・住人別）',['日付（JST）','住人','NPC','使用枠'],quotaRows)+`<p class="stats-note">以下のNPC自律活動は住人指定の対象外です。</p>`+statsTable('NPC日記生成（住人条件対象外）',['日付（JST）','NPC','生成方式','件数'],d.diaries.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.source==='ai'?'AI':'定型',r.count]))+statsTable('NPC自律行動（住人条件対象外）',['日付（JST）','NPC','行動','記録数'],d.life.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.action,Number(r.count)]));
+ $('#activity-content').innerHTML=`<p class="stats-note">活動人数は選択期間に記録がある住人の重複なし人数。ログイン人数・滞在時間ではありません。NPC指定時は探索・住人間贈り物を除外。採取や納品と会話の操作数は所要時間を表しません。</p><div class="stats-kpis">${kpis.map(([k,v])=>`<div><small>${safe(k)}</small><strong>${safe(v)}</strong></div>`).join('')}</div><div class="stats-charts">${statsBars('機能別操作数',totals)}${statsBars('日別活動住人数（直近30活動日）',daily.slice(-30).map(r=>[r[0],r[1]]))}${statsBars('親密度分布（現在・出会い済み関係）',Array.from({length:10},(_,i)=>['♥'+(i+1),rel.filter(r=>Number(r.affinity)===i+1).length]))}</div>`+statsTable('住人別活動',['住人','活動日数',...metrics.map(k=>activityLabels[k]),'期間内最終活動（JST）'],byPerson)+statsTable('日別活動（JST）',['日付','活動住人数',...metrics.map(k=>activityLabels[k])],daily)+statsTable('NPC別交流（親密度・名前は現在値）',['NPC','交流住人数','選択式会話','自由会話記録','食事','言葉学習','お願い受注','達成','取消','返礼品受取','平均親密度','名前を覚えた住人数'],npcRows.map(r=>r.map((x,i)=>i===10?(x===null?'—':Number(x).toFixed(2)):x)))+statsTable('現在の親密度（期間指定対象外）',['住人','NPC','親密度ポイント','親密度レベル'],affRows)+`<p class="stats-note">自由会話記録には定型の名前応答も含まれます。AI使用枠消費は呼び出し成功回数ではなく、失敗や定型応答も含む枠の予約記録です。赤色の獣の素材納品・取消は日時記録がないため期間集計対象外です。名前は現在覚えている人数のみ。会話本文・名前の内容は取得しません。</p>`+statsTable('AI使用枠（日別・住人別）',['日付（JST）','住人','NPC','使用枠'],quotaRows)+`<p class="stats-note">以下のNPC自律活動は住人指定の対象外です。</p>`+statsTable('NPC日記生成（住人条件対象外）',['日付（JST）','NPC','生成方式','件数'],d.diaries.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.source==='ai'?'AI':'定型',r.count]))+statsTable('NPC自律行動（住人条件対象外）',['日付（JST）','NPC','行動','記録数'],d.life.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.action,Number(r.count)]));
 };
 const loadActivity=async()=>{const seq=++activitySeq,b=$('#activity-refresh');b.disabled=true;try{const query=new URLSearchParams({from:$('#activity-from').value,to:$('#activity-to').value,resident:$('#activity-resident').value,npc:$('#activity-npc').value});const d=await adminApi('/activity-statistics?'+query);if(seq!==activitySeq||!adminToken)return;activityData=d;$('#activity-resident').replaceChildren(new Option('全住人',''),...d.residents.map(r=>new Option(r.name,r.id)));$('#activity-npc').replaceChildren(new Option('全NPC',''),...d.npcs.map(n=>new Option(n.name,n.id)));$('#activity-resident').value=d.filters.resident;$('#activity-npc').value=d.filters.npc;renderActivity();}finally{b.disabled=false;}};
 const activityDownload=(table,title)=>{const d=activityData,f=d.filters,autonomous=title.includes('住人条件対象外'),snapshot=title.startsWith('現在の親密度');const scope=[snapshot?'現在（期間対象外）':`${f.from||'開始'}〜${f.to||'現在'}`,autonomous?'対象外':d.residents.find(r=>r.id===f.resident)?.name||'全住人',d.npcs.find(n=>n.id===f.npc)?.name||'全NPC'];const lines=[...table.rows].map((r,i)=>[...r.cells].map(c=>c.dataset.export??c.textContent.trim()).concat(i===0?['集計期間（JST）','住人条件','NPC条件']:scope).map(statsCsvCell).join(','));const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`kagariso_${title.replace(/[\\/:*?"<>|]/g,'_')}_${f.from||'開始'}-${f.to||'現在'}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
@@ -2694,7 +2686,7 @@ let overviewData=null,overviewSeq=0,overviewSheets=[];
 const showStatsTab=tab=>{for(const t of ['overview','explore','activity']){$('#stats-'+t+'-view').classList.toggle('hidden',t!==tab);$('#stats-tab-'+t).setAttribute('aria-pressed',String(t===tab));}};
 const clearOverview=()=>{overviewSeq++;overviewData=null;overviewSheets=[];$('#overview-content').replaceChildren();$('#overview-resident').replaceChildren(new Option('全住人',''));$('#overview-scope').textContent='';$('#overview-excel').disabled=true;$('#overview-refresh').disabled=false;$('#overview-from').value='';$('#overview-to').value='';};
 const renderOverview=()=>{
- const d=overviewData?.activity,c=overviewData?.cave,forest=overviewData?.forest,sea=overviewData?.sea,food=overviewData?.food;if(!d||!c||!forest||!sea||!food)return;
+ const d=overviewData?.activity;if(!d)return;
  const events=activityRows(d),f=d.filters,people=d.residents.filter(r=>!f.resident||r.id===f.resident),names=new Map(d.residents.map(r=>[r.id,r.name])),npcNames=new Map(d.npcs.map(r=>[r.id,r.name]));
  const keys=Object.keys(activityLabels),days=[...new Set(events.map(r=>r.day))].filter(Boolean).sort(),active=new Set(events.map(r=>r.resident_id));
  const count=(rows,k)=>activitySum(rows.filter(r=>r.key===k));
@@ -2706,35 +2698,16 @@ const renderOverview=()=>{
  const byPerson=people.map(p=>{const e=events.filter(r=>r.resident_id===p.id);return [p.name,new Set(e.map(r=>r.day)).size,...keys.map(k=>count(e,k)),jstDate(e.map(r=>r.last_at).sort().at(-1))];});
  const npcRows=d.npcs.map(n=>{const e=events.filter(r=>r.npc_id===n.id),rel=d.relationships.filter(r=>r.npc_id===n.id&&r.first_met_at);return [n.name,new Set(e.map(r=>r.resident_id)).size,...keys.filter(k=>!['gather','donate','send','receive'].includes(k)).map(k=>count(e,k)),rel.length?Math.round(rel.reduce((s,r)=>s+Number(r.affinity||1),0)/rel.length*100)/100:'—',d.names.filter(r=>r.npc_id===n.id).length];});
  const rel=d.relationships.filter(r=>r.first_met_at),aff=rel.map(r=>[names.get(r.resident_id)||'不明',npcNames.get(r.npc_id)||r.npc_id,Number(r.affinity_points||0),Number(r.affinity||1)]);
- const g=[...c.details,...c.legacy],mat=c.catalog.map(m=>[m.name,m.rarity,statsSum(g.filter(r=>r.item_id===m.id),'quantity'),statsSum(c.donations.filter(r=>r.item_id===m.id),'quantity')]);
- const areas=c.areas.map(a=>[a.name,statsSum(c.attempts.filter(r=>r.section_id===a.id),'attempts'),statsSum(c.donations.filter(r=>r.section_id===a.id),'quantity')]);
- const quest=c.areas.map(a=>[a.name,statsSum(c.requirements.filter(r=>r.section_id===a.id),'needed'),statsSum(c.requirements.filter(r=>r.section_id===a.id),'donated'),statsSum(c.plan.filter(r=>r.sectionId===a.id),'needed')]);
  const quota=d.quota.map(r=>[r.day,names.get(r.resident_id)||'不明',npcNames.get(r.npc_id)||r.npc_id,Number(r.used)]);
- const kpis=[['登録住人（現在・全体）',d.residents.length],['活動住人',active.size],['活動日数',days.length],['採取回数',count(events,'gather')],['釣り挑戦',sea.summary.attempts],['釣り成功',sea.summary.won],['釣り失敗',sea.summary.lost],['選択式会話',count(events,'chat')],['自由会話記録',count(events,'ai')],['AI使用枠消費',statsSum(d.quota,'used')],['食事',count(events,'feed')],['お願い達成',count(events,'complete')]];
+ const kpis=[['登録住人（現在・全体）',d.residents.length],['活動住人',active.size],['活動日数',days.length],['採取回数',count(events,'gather')],['選択式会話',count(events,'chat')],['自由会話記録',count(events,'ai')],['AI使用枠消費',statsSum(d.quota,'used')],['食事',count(events,'feed')],['お願い達成',count(events,'complete')]];
  const scope=`${f.from||'開始'} ～ ${f.to||'現在'} / ${names.get(f.resident)||'全住人'}（JST）`;
  $('#overview-scope').textContent='適用中：'+scope;
- overviewSheets=[['集計条件',['項目','値'],[['期間開始（JST）',f.from||'開始'],['期間終了（JST）',f.to||'現在'],['住人',names.get(f.resident)||'全住人'],['出力基準','操作記録。実働時間・ログイン数ではない'],['時刻ヒートマップ','曜日×時刻の期間内ユニーク住人数'],['現況指標','登録数・親密度・クエストは現在値'],['NPC自律活動','住人条件対象外'],['旧素材記録','複数獲得の先頭のみのことがある'],['出力日時',jstDate(new Date().toISOString())]]],['総合サマリー',['指標','値'],kpis],['機能別利用',['機能','操作記録数','利用住人数'],totals],['曜日時間帯',['曜日',...Array.from({length:24},(_,i)=>i+'時')],heat],['日別活動',['日付','活動住人数',...keys.map(k=>activityLabels[k])],daily],['住人別活動',['住人','活動日数',...keys.map(k=>activityLabels[k]),'最終活動（JST）'],byPerson],['NPC別交流',['NPC','交流住人数',...keys.filter(k=>!['gather','donate','send','receive'].includes(k)).map(k=>activityLabels[k]),'平均親密度（現在）','名前を覚えた住人数（現在）'],npcRows],['親密度（現在）',['住人','NPC','ポイント','レベル'],aff],['洞窟・素材別',['素材','レア度','獲得個数','納品個数'],mat],['洞窟・区画別',['区画','採取回数','納品個数'],areas],['クエスト（全体現在）',['区画','必要数','納品済','次回必要数'],quest],['AI使用枠',['日付','住人','NPC','使用枠'],quota],['日記（住人条件外）',['日付','NPC','生成方式','件数'],d.diaries.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.source==='ai'?'AI':'定型',Number(r.count)])],['自律生活（住人条件外）',['日付','NPC','行動','件数'],d.life.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.action,Number(r.count)])]];
- // Separate forest sheets preserve cave-specific quest and legacy statistics.
- const forestRows=forest.rows,forestMat=forest.catalog.map(m=>[m.name,m.rarity,statsSum(forestRows.filter(r=>r.item_id===m.id),'quantity'),statsSum(forestRows.filter(r=>r.item_id===m.id),'hits')]);
- const forestAreas=forest.areas.map(a=>[a.name,statsSum(forestRows.filter(r=>r.area_id===a.id),'hits'),statsSum(forestRows.filter(r=>r.area_id===a.id),'quantity')]);
- const forestSpots=forest.areas.flatMap(a=>a.spots.map(sp=>{const rows=forestRows.filter(r=>r.area_id===a.id&&r.spot_id===sp.id);return [a.name,sp.name,statsSum(rows,'hits'),statsSum(rows,'quantity')];}));
- const forestOdds=forest.areas.flatMap(a=>a.spots.flatMap(sp=>{const rows=forestRows.filter(r=>r.area_id===a.id&&r.spot_id===sp.id),n=statsSum(rows,'hits'),normal=sp.groups.normal,rare=sp.groups.rare,sum=normal.reduce((v,m)=>v+m.value,0);let survival=1;const odds=new Map();for(const m of rare){odds.set(m.id,survival*m.value/100);survival*=1-m.value/100;}for(const m of normal)odds.set(m.id,sum?survival*m.value/sum:0);const ids=new Set([...odds.keys(),...rows.map(r=>r.item_id)]);return [...ids].map(id=>[a.name,sp.name,forest.catalog.find(m=>m.id===id)?.name||id,((odds.get(id)||0)*100).toFixed(2)+'%',n?(100*statsSum(rows.filter(r=>r.item_id===id),'hits')/n).toFixed(2)+'%':'—',n]);}));
- overviewSheets.push(['森・素材別',['素材','レア度','獲得個数','獲得回数'],forestMat],['森・区画別',['区画','採取回数','獲得個数'],forestAreas],['森・採取場所別',['区画','採取場所','採取回数','獲得個数'],forestSpots],['森・設定と実績',['区画','採取場所','素材','現在の設定率','記録上の獲得率','採取回数'],forestOdds]);
- const seaNames=new Map(d.residents.map(r=>[r.id,r.name]));
- const foodRows=food.foods.map(x=>[x.npcId==='paper'?'黄色い獣':'赤色の獣',x.name,x.kind==='meal'?'ごはん':'おやつ',x.restore,x.enabled?'有効':'無効']);
- overviewSheets.push(['食材の回復量（現在）',['NPC','食材','区分','空腹度の回復','状態'],foodRows]);
- overviewSheets.push(['海・釣り概要',['項目','回数'],[
- ['挑戦',sea.summary.attempts],['成功',sea.summary.won],['失敗',sea.summary.lost],['中断',sea.summary.cancelled],['進行中',sea.summary.active],['みみず使用挑戦',sea.summary.worm],['挑戦住人数',sea.summary.uniqueResidents],
- ['成功率（決着済み成功・失敗のみ）',sea.summary.won+sea.summary.lost?+(100*sea.summary.won/(sea.summary.won+sea.summary.lost)).toFixed(2):0]]],
- ['海・住人別',['住人','挑戦','成功','失敗','中断','進行中','みみず使用'],sea.residents.map(r=>[seaNames.get(r.residentId)||'不明',r.attempts,r.won,r.lost,r.cancelled,r.active,r.worm])],
- ['海・日別',['日付（JST）','挑戦','成功','失敗','中断','進行中','みみず使用'],sea.daily.map(r=>[r.day,r.attempts,r.won,r.lost,r.cancelled,r.active,r.worm])],
- ['海・釣果レア度',['レア度','成功回数'],sea.rarities.map(r=>['★'+r.rarity,r.count])],
- ['海・釣果別',['釣果','成功回数'],sea.catches.map(r=>[r.name,r.count])]);
+ overviewSheets=[['集計条件',['項目','値'],[['期間開始（JST）',f.from||'開始'],['期間終了（JST）',f.to||'現在'],['住人',names.get(f.resident)||'全住人'],['出力基準','操作記録。実働時間・ログイン数ではない'],['時刻ヒートマップ','曜日×時刻の期間内ユニーク住人数'],['現況指標','登録数・親密度は現在値'],['NPC自律活動','住人条件対象外'],['出力日時',jstDate(new Date().toISOString())]]],['総合サマリー',['指標','値'],kpis],['機能別利用',['機能','操作記録数','利用住人数'],totals],['曜日時間帯',['曜日',...Array.from({length:24},(_,i)=>i+'時')],heat],['日別活動',['日付','活動住人数',...keys.map(k=>activityLabels[k])],daily],['住人別活動',['住人','活動日数',...keys.map(k=>activityLabels[k]),'最終活動（JST）'],byPerson],['NPC別交流',['NPC','交流住人数',...keys.filter(k=>!['gather','donate','send','receive'].includes(k)).map(k=>activityLabels[k]),'平均親密度（現在）','名前を覚えた住人数（現在）'],npcRows],['親密度（現在）',['住人','NPC','ポイント','レベル'],aff],['AI使用枠',['日付','住人','NPC','使用枠'],quota],['日記（住人条件外）',['日付','NPC','生成方式','件数'],d.diaries.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.source==='ai'?'AI':'定型',Number(r.count)])],['自律生活（住人条件外）',['日付','NPC','行動','件数'],d.life.map(r=>[r.day,npcNames.get(r.npc_id)||r.npc_id,r.action,Number(r.count)])]];
  const heatHtml=`<section class="stats-chart overview-heat"><h3>曜日・時間帯別の活動住人数（JST）</h3><p class="stats-note">期間中に各曜日・時間帯で1回以上操作した住人の重複なし人数。ログイン・滞在時間ではありません。</p><div class="stats-scroll"><table><thead><tr><th>曜日</th>${Array.from({length:24},(_,i)=>`<th>${i}時</th>`).join('')}</tr></thead><tbody>${heat.map(r=>`<tr><th>${r[0]}</th>${r.slice(1).map(n=>`<td style="background:rgba(217,179,126,${n/max*.72});color:${n/max>.65?'#191a2b':'inherit'}">${n}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
- $('#overview-content').innerHTML=`<p class="stats-note">食材回復量は現在の設定値であり、日付・住人による絞り込みの対象外です。料理の腹持ち効果は正面の扉で実装予定（未有効）。</p><p class="stats-note">探索・交流の横断集計。操作回数は機能によって所要時間が異なります。住人条件は現在の登録数・共同開拓全体・NPC自律活動には適用されません。</p><div class="stats-kpis">${kpis.map(([k,v])=>`<div><small>${safe(k)}</small><strong>${v.toLocaleString('ja-JP')}</strong></div>`).join('')}</div><div class="stats-charts">${statsBars('機能別利用住人数',totals.map(r=>[r[0],r[2]]))}${statsBars('NPC交流操作数（採取除外）',totals.filter(r=>!['採取','共同納品操作','住人への贈り物送付','住人からの贈り物受取'].includes(r[0])).map(r=>r.slice(0,2)))}${statsBars('日別活動住人数（直近30活動日）',daily.slice(-30).map(r=>r.slice(0,2)))}${statsBars('日別AI使用枠（直近30活動日）',[...new Set(quota.map(r=>r[0]))].sort().slice(-30).map(day=>[day,quota.filter(r=>r[0]===day).reduce((s,r)=>s+r[3],0)]))}</div>${heatHtml}<p class="stats-note">親密度は現在値。素材獲得記録は旧ログの不足を含む場合があります。自由会話記録とAI使用枠は別指標です。</p>`+overviewSheets.slice(2).filter(([title])=>title!=='曜日時間帯').map(([title,h,r])=>statsTable('総合：'+title,h,r)).join('');
+ $('#overview-content').innerHTML=`<p class="stats-note">探索の詳細（洞窟・森・海）は「探索・難易度」から個別に集計できます。</p><p class="stats-note">探索・交流の横断集計。赤色の獣の素材納品・取消は日時記録がないため対象外です。住人条件は現在の登録数・NPC自律活動には適用されません。</p><div class="stats-kpis">${kpis.map(([k,v])=>`<div><small>${safe(k)}</small><strong>${v.toLocaleString('ja-JP')}</strong></div>`).join('')}</div><div class="stats-charts">${statsBars('機能別利用住人数',totals.map(r=>[r[0],r[2]]))}${statsBars('NPC交流操作数（採取除外）',totals.filter(r=>!['採取','共同納品操作','住人への贈り物送付','住人からの贈り物受取'].includes(r[0])).map(r=>r.slice(0,2)))}${statsBars('日別活動住人数（直近30活動日）',daily.slice(-30).map(r=>r.slice(0,2)))}${statsBars('日別AI使用枠（直近30活動日）',[...new Set(quota.map(r=>r[0]))].sort().slice(-30).map(day=>[day,quota.filter(r=>r[0]===day).reduce((s,r)=>s+r[3],0)]))}</div>${heatHtml}<p class="stats-note">親密度は現在値。自由会話記録とAI使用枠は別指標です。</p>`+overviewSheets.slice(2).filter(([title])=>title!=='曜日時間帯').map(([title,h,r])=>statsTable('総合：'+title,h,r)).join('');
  $('#overview-excel').disabled=false;
 };
-const loadOverview=async()=>{const seq=++overviewSeq,b=$('#overview-refresh');b.disabled=true;$('#overview-excel').disabled=true;overviewData=null;overviewSheets=[];$('#overview-content').replaceChildren();$('#overview-scope').textContent='集計中…';try{const q=new URLSearchParams({from:$('#overview-from').value,to:$('#overview-to').value,resident:$('#overview-resident').value});const [activity,cave,forest,sea,food]=await dashboardSequential(['/activity-statistics?'+q+'&hourly=1','/cave-statistics?'+q,'/forest-statistics?'+q,'/sea-statistics?'+q,'/food-reference']);if(seq!==overviewSeq||!adminToken)return;overviewData={activity,cave,forest,sea,food};$('#overview-resident').replaceChildren(new Option('全住人',''),...activity.residents.map(r=>new Option(r.name,r.id)));$('#overview-resident').value=activity.filters.resident;renderOverview();}catch(e){if(seq===overviewSeq)$('#overview-scope').textContent='集計できませんでした。';throw e;}finally{if(seq===overviewSeq)b.disabled=false;}};
+const loadOverview=async()=>{const seq=++overviewSeq,b=$('#overview-refresh');b.disabled=true;$('#overview-excel').disabled=true;overviewData=null;overviewSheets=[];$('#overview-content').replaceChildren();$('#overview-scope').textContent='集計中…';try{const q=new URLSearchParams({from:$('#overview-from').value,to:$('#overview-to').value,resident:$('#overview-resident').value});const activity=await adminApi('/activity-statistics?'+q+'&hourly=1');if(seq!==overviewSeq||!adminToken)return;overviewData={activity};$('#overview-resident').replaceChildren(new Option('全住人',''),...activity.residents.map(r=>new Option(r.name,r.id)));$('#overview-resident').value=activity.filters.resident;renderOverview();}catch(e){if(seq===overviewSeq)$('#overview-scope').textContent='集計できませんでした。';throw e;}finally{if(seq===overviewSeq)b.disabled=false;}};
 bind('#stats-tab-overview',()=>showStatsTab('overview'));bind('#overview-refresh',()=>dashboardManual('overview',loadOverview));bind('#overview-reset',()=>dashboardReset('overview'));
 $('#overview-content').addEventListener('click',handler(async e=>{const b=e.target.closest('button');if(!b||!overviewData||!adminToken)return;if(b.classList.contains('stats-sort')){const title=b.dataset.title,col=Number(b.dataset.col),prev=statsSort.get(title);statsSort.set(title,{col,dir:prev?.col===col?-prev.dir:1});renderOverview();}if(b.classList.contains('stats-export')){const table=b.parentElement.querySelector('table'),f=overviewData.activity.filters;const lines=[...table.rows].map((r,i)=>[...r.cells].map(c=>c.dataset.export??c.textContent.trim()).concat(i===0?['集計期間（JST）','住人条件']: [b.dataset.title.includes('全体現在')||b.dataset.title.includes('親密度')?'現在':`${f.from||'開始'}〜${f.to||'現在'}`,b.dataset.title.includes('住人条件外')||b.dataset.title.includes('全体現在')?'対象外':overviewData.activity.residents.find(x=>x.id===f.resident)?.name||'全住人']).map(statsCsvCell).join(','));saveOverviewFile(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),b.dataset.title.replace(/[\\/:*?"<>|]/g,'_')+'.csv');}}));
 // XLSX（Office Open XML）を外部ライブラリなしで構築。セルは数値または明示的な文字列で、数式は生成しない。
@@ -2743,13 +2716,22 @@ const overviewZip=files=>{const enc=new TextEncoder(),parts=[],central=[];let of
 const overviewWorkbook=sheets=>{const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rn='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pn='http://schemas.openxmlformats.org/package/2006/relationships',ct='http://schemas.openxmlformats.org/package/2006/content-types';const head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';const col=i=>{let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;};const files=[['[Content_Types].xml',head+`<Types xmlns="${ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],['_rels/.rels',head+`<Relationships xmlns="${pn}"><Relationship Id="rId1" Type="${rn}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],['xl/workbook.xml',head+`<workbook xmlns="${ns}" xmlns:r="${rn}"><sheets>${sheets.map(([name],i)=>`<sheet name="${overviewXml(name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],['xl/_rels/workbook.xml.rels',head+`<Relationships xmlns="${pn}">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${rn}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${rn}/styles" Target="styles.xml"/></Relationships>`],['xl/styles.xml',head+`<styleSheet xmlns="${ns}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF29283C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`]];sheets.forEach(([name,headers,rows],i)=>{const pref=statsSort.get('総合：'+name),sorted=[...rows];if(pref)sorted.sort((a,b)=>statsCompare(a[pref.col],b[pref.col])*pref.dir);const all=[headers,...sorted],range=`A1:${col(headers.length-1)}${all.length}`;files.push([`xl/worksheets/sheet${i+1}.xml`,head+`<worksheet xmlns="${ns}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${headers.map((h,j)=>`<col min="${j+1}" max="${j+1}" width="${Math.min(40,Math.max(12,String(h).length*2+4,j===0?25:12))}" customWidth="1"/>`).join('')}</cols><sheetData>${all.map((r,j)=>`<row r="${j+1}">${r.map((x,k)=>{const ref=col(k)+(j+1);return typeof x==='number'&&Number.isFinite(x)?`<c r="${ref}"><v>${x}</v></c>`:`<c r="${ref}"${j===0?' s="1"':''} t="inlineStr"><is><t xml:space="preserve">${overviewXml(x)}</t></is></c>`;}).join('')}</row>`).join('')}</sheetData><autoFilter ref="${range}"/></worksheet>`]);});return overviewZip(files);};
 const saveOverviewFile=(blob,name)=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 for(const prefix of statsPrefixes){for(const suffix of ['from','to','resident',...(prefix==='activity'?['npc']:[])])$('#'+prefix+'-'+suffix).addEventListener('change',()=>dashboardClear(prefix));}
+bind('#stats-excel',()=>{
+ if(!statsOtherFilters||!adminToken)return;
+ const tables=[...$('#stats-content').querySelectorAll('details:has(table)')];
+ if(!tables.length)return;
+ const f=statsOtherFilters,region=$('#stats-region').selectedOptions[0]?.textContent||'探索',person=$('#stats-resident').selectedOptions[0]?.textContent||'全住人';
+ const sheets=[['集計条件',['項目','値'],[['探索先',region],['開始日（JST）',f.from],['終了日（JST）',f.to],['住人',person],['区画',$('#stats-region').value==='cave'?$('#stats-area').selectedOptions[0]?.textContent||'全区画':'全区画'],['場所',$('#stats-region').value==='cave'?$('#stats-spot').selectedOptions[0]?.textContent||'全採取場所':'全採取場所']]]];
+ tables.forEach((el,i)=>{const rows=[...el.querySelector('table').rows].map(r=>[...r.cells].map(c=>c.dataset.export??c.textContent.trim()));if(rows.length)sheets.push([(i+1)+' '+el.querySelector('summary').textContent.slice(0,25),rows[0],rows.slice(1)]);});
+ saveOverviewFile(overviewWorkbook(sheets),'kagariso_'+region+'_'+f.from+'-'+f.to+'.xlsx');
+});
 bind('#overview-excel',()=>{if(!overviewData||!adminToken||!overviewSheets.length)return;const f=overviewData.activity.filters;overviewSheets[0][2].find(r=>r[0]==='出力日時')[1]=jstDate(new Date().toISOString());saveOverviewFile(overviewWorkbook(overviewSheets),`kagariso_総合分析_${f.from||'開始'}-${f.to||'現在'}_${new Date(Date.now()+9*3600000).toISOString().slice(0,19).replace(/[:T]/g,'-')}_JST.xlsx`);});
 
 
 // v0.17.0.9: A dedicated red-beast editor safely coexists with the original paper editor.
 let pyoroAdminLoadedNpc=null;
 let pyoroAdminSection='topics',pyoroAdminRows=[],pyoroAdminSelected=null;
-const pyoroAdminSections=new Set(['topics','requests','gifts','foods','profile']);
+const pyoroAdminSections=new Set(['topics','requests','gifts','foods']);
 const pyoroAdminInput=(key,v,multiline=false,opts={})=>{
  const id='pyoro-field-'+key, label=opts.label||key;
  if(opts.checkbox)return `<label class="admin-enabled"><input id="${id}" type="checkbox" ${v?'checked':''}> ${safe(label)}</label>`;
@@ -2791,17 +2773,6 @@ const pyoroAdminFields=()=>{
   html+=pyoroAdminInput('restore',r.restore,false,{label:'空腹度の回復量',number:true,min:1,max:100});
   html+=pyoroAdminInput('reply',r.reply,true,{label:'食べたときの返答',maxlength:260});
   html+=pyoroAdminInput('enabled',r.enabled,false,{label:'この食材を有効にする',checkbox:true});
- }
- if(pyoroAdminSection==='profile'){
-  html+=pyoroAdminInput('name',r.name,false,{label:'表示名'})+pyoroAdminInput('description',r.description,true,{label:'プロフィールの説明',maxlength:500});
-  html+=pyoroAdminInput('personality',r.personality,true,{label:'プロフィールの性格',maxlength:600});
-  html+=pyoroAdminInput('prompt',r.prompt,true,{label:'基本人格・口調（現在は一括編集）',rows:8,maxlength:3000});
-  html+='<p class="muted tiny">一人称・二人称・好み・会話のお手本は現在この文章で管理します。個別編集と人格テストは未対応です。</p><h3>生活リズム（日本時間）</h3>';
-  html+=pyoroAdminInput('hungerMinutes',Math.round(Number(r.hungerIntervalMs||180000)/60000),false,{label:'空腹度が+1になるまで（分）',number:true,min:1,max:60});
-  html+=pyoroAdminInput('sleepStart',r.sleepStart??23,false,{label:'睡眠開始時刻（時）',number:true,min:0,max:23});
-  html+=pyoroAdminInput('sleepEnd',r.sleepEnd??7,false,{label:'起床時刻（時）',number:true,min:0,max:23});
-  html+=pyoroAdminInput('restStart',r.restStart??19,false,{label:'休憩開始時刻（時）',number:true,min:0,max:23});
-  html+=`<p class="muted tiny">現在の生活状態：${safe(r.life?`空腹 ${r.life.hunger} / 体力 ${r.life.energy} / 機嫌 ${r.life.mood} / ${r.life.activity}`:'発見前のため未開始')}。この画面から現在値を初期化しません。</p>`;
  }
  el.innerHTML=html;
  if(pyoroAdminSection==='gifts'){const preview=()=>{const img=$('#pyoro-gift-preview-img'),path=pyoroAdminValue('image').trim();img.classList.toggle('hidden',!path);if(path){img.onerror=()=>img.classList.add('hidden');img.src=encodeURI(path);}$('#pyoro-gift-preview-title').textContent=pyoroAdminValue('name')||'返礼品名';};for(const k of ['image','name'])$('#pyoro-field-'+k).addEventListener('input',preview);preview();}
@@ -2847,26 +2818,7 @@ const pyoroAdminShow=async(section='topics')=>{
  $('#admin-pyoro-panel').classList.remove('hidden');
  await pyoroAdminLoad();
 };
-const syncAdminNpc=()=>{const red=$('#admin-npc-target').value==='pyoro';$('#admin-current-npc').textContent=red?'赤色の獣':'黄色い獣';$('#admin-show-pyoro-foods').classList.remove('hidden');};
-$('#admin-npc-target').addEventListener('change',handler(async()=>{
- syncAdminNpc();if(!$('#admin-clothing-panel').classList.contains('hidden'))return;if(!$('#admin-ai-panel').classList.contains('hidden')){await loadAiProfile();return;}if(!$('#admin-pyoro-panel').classList.contains('hidden')&&pyoroAdminSection==='foods'){await pyoroAdminShow('foods');return;}if($('#admin-npc-target').value==='pyoro'){const section=!$('#admin-requests-panel').classList.contains('hidden')?'requests':!$('#admin-gifts-panel').classList.contains('hidden')?'gifts':!$('#admin-ai-panel').classList.contains('hidden')?'profile':'topics';await pyoroAdminShow(section);}
- else{const section=pyoroAdminSection;await openAdminEditor();const button={requests:'admin-show-request-editor',gifts:'admin-show-gift-editor',profile:'admin-show-ai-editor'}[section];if(button)$('#'+button).click();}
-}));
-// Prevent the original paper-only editors from running when editing pyoro.
-const pyoroAdminRoute={
- 'admin-show-dialogue-editor':'topics','admin-show-request-editor':'requests',
- 'admin-show-gift-editor':'gifts','admin-show-pyoro-foods':'foods'
-};
-for(const [id,section] of Object.entries(pyoroAdminRoute)){
- $('#'+id).addEventListener('click',e=>{
-  if($('#admin-npc-target').value!=='pyoro'&&section!=='foods'){$('#admin-pyoro-panel').classList.add('hidden');return;}
-  e.stopImmediatePropagation();e.preventDefault();
-  pyoroAdminShow(section).catch(error=>toast(error.message||'読み込めませんでした。'));
- },true);
-}
-for(const id of ['admin-show-material-editor','admin-show-quest-editor','admin-show-stats']){
- $('#'+id).addEventListener('click',()=>$('#admin-pyoro-panel').classList.add('hidden'));
-}
+const syncAdminNpc=()=>{const red=$('#admin-npc-target').value==='pyoro';$('#admin-current-npc').textContent=red?'赤色の獣':'黄色い獣';};
 bind('#pyoro-profile-refresh',pyoroAdminLoad);
 $('#pyoro-admin-search').addEventListener('input',pyoroAdminList);
 bind('#pyoro-admin-refresh',pyoroAdminLoad);
@@ -2883,7 +2835,7 @@ $('#pyoro-admin-form').addEventListener('submit',handler(async e=>{
  if(pyoroAdminSection==='gifts')Object.assign(body,{name:pyoroAdminValue('name'),description:pyoroAdminValue('description'),image:pyoroAdminValue('image')});
  if(pyoroAdminSection==='foods'&&pyoroAdminLoadedNpc!==editorNpc())return;
  if(pyoroAdminSection==='foods')Object.assign(body,{npcId:editorNpc(),source:pyoroAdminSelected.source,restore:Number(pyoroAdminValue('restore')),reply:pyoroAdminValue('reply'),enabled:pyoroAdminCheckbox('enabled')});
- if(pyoroAdminSection==='profile')Object.assign(body,{name:pyoroAdminValue('name'),description:pyoroAdminValue('description'),personality:pyoroAdminValue('personality'),prompt:pyoroAdminValue('prompt'),hungerMinutes:Number(pyoroAdminValue('hungerMinutes')),sleepStart:Number(pyoroAdminValue('sleepStart')),sleepEnd:Number(pyoroAdminValue('sleepEnd')),restStart:Number(pyoroAdminValue('restStart'))});
+
  const b=$('#pyoro-admin-save');b.disabled=true;
  try{await adminApi(body.section==='foods'?'/npc-foods/save':'/pyoro/config/save','POST',body);await pyoroAdminLoad();toast('NPCの設定を保存しました。');}
  finally{b.disabled=false;}
@@ -2922,7 +2874,7 @@ const renderAdminSea=()=>{
  }
  $('#admin-sea-target').value=s.target;
  $('#admin-sea-target').min=Math.max(2,s.progress+1);
- $('#admin-sea-target').disabled=s.discovered;
+ $('#admin-sea-target').disabled=true;
  $('#admin-sea-progress').textContent=`現在の全住人共通進捗：${s.progress}回 ／ 目標 ${s.target}回。過去の加算は消えません。`;
  $('#admin-sea-discovery-state').textContent=s.discovered?'発見済み（発見者の記録は永続保持）':s.activated?'発見イベント：有効（ゲージが満ちた最初の住人が発見者になります）':'発見イベント：無効（ゲージは目標の1つ前で停止）';
  const btn=$('#admin-sea-enable');btn.disabled=s.discovered;btn.textContent=s.discovered?'発見済み（切替不可）':s.activated?'発見イベントを一時停止する':'発見イベントを有効化する';
@@ -2942,17 +2894,6 @@ const loadAdminRecoveryResidents=async()=>{
   select.replaceChildren(new Option('住人を選択してください',''),...(data.residents||[]).map(r=>new Option(r.name,r.id)));
   if([...select.options].some(o=>o.value===selected))select.value=selected;
 };
-$('#admin-show-recovery').addEventListener('click',handler(async()=>{
-  clearAdminRecovery();
-  for(const id of ['admin-sea-panel','admin-pyoro-panel','admin-stats-panel','admin-quest-panel','admin-material-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel'])$('#'+id).classList.add('hidden');
-  $('#admin-recovery-panel').classList.remove('hidden');
-  $('#admin-recovery-confirm').value='';
-  await loadAdminRecoveryResidents();
-}));
-// 別の管理画面へ移ったら新しいコードを画面・メモリから消す。
-for(const el of document.querySelectorAll('.admin-editor-switch button:not(#admin-show-recovery)')){
-  el.addEventListener('click',()=>{$('#admin-recovery-panel').classList.add('hidden');clearAdminRecovery();},true);
-}
 $('#admin-recovery-resident').addEventListener('change',()=>{$('#admin-recovery-confirm').value='';clearAdminRecovery();});
 bind('#admin-recovery-reload',async()=>{clearAdminRecovery();await loadAdminRecoveryResidents();});
 bind('#admin-recovery-clear',clearAdminRecovery);
@@ -2970,6 +2911,7 @@ $('#admin-recovery-form').addEventListener('submit',handler(async e=>{
   clearAdminRecovery();
   try{
     const result=await adminApi('/residents/recovery/reissue','POST',{residentId:select.value,confirmationName});
+    if(activePage!=='admin-editor'||adminRoute!=='recovery'||!adminToken)return;
     adminRecoverySecret=result.recoveryCode;
     $('#admin-recovery-code-owner').textContent=result.resident.name;
     $('#admin-recovery-code').textContent=adminRecoverySecret;
@@ -2978,13 +2920,6 @@ $('#admin-recovery-form').addEventListener('submit',handler(async e=>{
     toast('復旧コードを再発行しました。');
   }finally{button.disabled=false;}
 }));
-bind('#admin-show-sea-editor',async()=>{
- for(const id of ['admin-pyoro-panel','admin-stats-panel','admin-quest-panel','admin-material-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel'])$('#'+id).classList.add('hidden');
- $('#admin-sea-panel').classList.remove('hidden');await reloadAdminSea();
-});
-for(const el of document.querySelectorAll('.admin-editor-switch button:not(#admin-show-sea-editor)')){
- el.addEventListener('click',()=>$('#admin-sea-panel').classList.add('hidden'),true);
-}
 bind('#admin-sea-reload',reloadAdminSea);
 $('#admin-sea-form').addEventListener('submit',handler(async(event)=>{
  event.preventDefault();if(!adminSeaState)return;
@@ -2996,7 +2931,7 @@ $('#admin-sea-form').addEventListener('submit',handler(async(event)=>{
  }
  const button=$('#admin-sea-save');button.disabled=true;
  try{
-  adminSeaState=await adminApi('/sea/difficulty/save','POST',{revision:adminSeaState.revision,weights,presets,target:Number($('#admin-sea-target').value)});
+  adminSeaState=await adminApi('/sea/difficulty/save','POST',{revision:adminSeaState.revision,weights,presets,target:adminSeaState.target});
   renderAdminSea();toast('海の難易度を保存しました。');
  }finally{button.disabled=false;}
 }));
@@ -3022,11 +2957,49 @@ const clLocalDate=v=>v?new Date(Date.parse(v)+9*3600000).toISOString().slice(0,1
 function clSelect(r){clRevision=r?.revision||0;clGet('id').value=r?.id||'';clGet('id').readOnly=!!r;clGet('name').value=r?.name||'';clGet('category').value=r?.category||'';clGet('image').value=r?.image||'';clGet('description').value=r?.description||'';clGet('published').checked=!!r?.published;clGet('limited').checked=!!r?.limited;clGet('start').value=clLocalDate(r?.startsAt);clGet('end').value=clLocalDate(r?.endsAt);clGet('period').classList.toggle('hidden',!r?.limited);clGet('materials').replaceChildren();clGet('steps').replaceChildren();(r?.ingredients||[{}]).forEach(clMaterialRow);(r?.steps||[{type:'sew',difficulty:1}]).forEach(clStepRow);clGet('admin-status').textContent=r?`リビジョン ${r.revision} ／ ${r.available?'公開中':'非公開・期間外'}`:'新規登録（初期状態は非公開）';clPreview();}
 function clList(selected=''){const q=clGet('admin-search').value.toLowerCase().trim();clGet('admin-list').replaceChildren(new Option('服を選択',''),...clAdminData.recipes.filter(r=>[r.name,r.id,r.category].some(v=>v.toLowerCase().includes(q))).map(r=>new Option(`${r.available?'公開中':'非公開・期間外'}｜${r.name} (${r.id})`,r.id)));clGet('admin-list').value=selected;clGet('audit').replaceChildren(...clAdminData.history.map(r=>{const p=document.createElement('p');p.textContent=`${r.recipe_id} / rev.${r.revision} / ${r.created_at} UTC`;return p;}));}
 async function clLoad(selected=''){clAdminData=await adminApi('/clothing');clList(selected);clSelect(clAdminData.recipes.find(r=>r.id===selected));}
-$('.admin-editor-switch').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='admin-show-clothing')$('#admin-clothing-panel').classList.add('hidden');},true);
-bind('#admin-show-clothing',async()=>{for(const p of document.querySelectorAll('#admin-editor-page section[id^="admin-"]'))if(p.id!=='admin-clothing-panel')p.classList.add('hidden');for(const id of ['admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-material-panel','admin-quest-panel','admin-stats-panel','admin-sea-panel','admin-pyoro-panel','admin-recovery-panel'])$('#'+id)?.classList.add('hidden');$('#admin-clothing-panel').classList.remove('hidden');await clLoad();});
 bind('#cl-admin-new',()=>{clGet('admin-list').value='';clSelect();});bind('#cl-admin-reload',()=>clLoad(clGet('id').value));bind('#cl-add-material',()=>{if(clGet('materials').children.length<30)clMaterialRow();});bind('#cl-add-step',()=>{if(clGet('steps').children.length<20)clStepRow();});
 clGet('admin-search').addEventListener('input',()=>clList(clGet('id').value));clGet('admin-list').addEventListener('change',()=>clSelect(clAdminData.recipes.find(r=>r.id===clGet('admin-list').value)));clGet('image').addEventListener('input',clPreview);clGet('limited').addEventListener('change',()=>clGet('period').classList.toggle('hidden',!clGet('limited').checked));
 clGet('admin-form').addEventListener('submit',handler(async e=>{e.preventDefault();const button=clGet('save');button.disabled=true;try{const id=clGet('id').value.trim();const date=k=>clGet(k).value?new Date(clGet(k).value+':00+09:00').toISOString():null;const body={id,revision:clRevision,name:clGet('name').value,category:clGet('category').value,description:clGet('description').value,image:clGet('image').value,published:clGet('published').checked,limited:clGet('limited').checked,startsAt:date('start'),endsAt:date('end'),ingredients:[...clGet('materials').children].map(r=>({id:r.querySelector('select').value,quantity:Number(r.querySelector('input').value)})),steps:[...clGet('steps').children].map(r=>({type:r.querySelectorAll('select')[0].value,difficulty:Number(r.querySelectorAll('select')[1].value)}))};clAdminData=await adminApi('/clothing/save','POST',body);clGet('admin-search').value='';clList(id);clSelect(clAdminData.recipes.find(r=>r.id===id));toast('服飾レシピを保存しました。');}finally{button.disabled=false;}}));
+
+// v1.0.10: one admin router; only selected data is fetched.
+const adminGroupDefaults={stats:'stats',npc:'dialogue-editor',explore:'material-editor',quest:'quest-editor',recipe:'clothing',resident:'recovery'};
+const adminPanels=['admin-stats-panel','admin-conversations-panel','admin-requests-panel','admin-gifts-panel','admin-ai-panel','admin-pyoro-panel','admin-material-panel','admin-sea-panel','admin-quest-panel','admin-clothing-panel','admin-recovery-panel'];
+let adminRoute='',adminNavBusy=false,adminLastNpc='paper';
+const adminNavigate=async(route)=>{
+ if(adminNavBusy||dashboardBusy||dashboardOpening){toast('処理中です。完了までお待ちください。');return;}
+ if(!adminToken)return;
+ const trigger=$('#admin-show-'+route);if(!trigger)return;
+ const group=trigger.dataset.adminGroup;
+ if(adminWritePending){$('#admin-npc-target').value=adminLastNpc;toast('保存処理が完了するまでお待ちください。');return;}
+ adminNavBusy=true;adminRoute=route;adminLastNpc=editorNpc();
+ const buttons=[...document.querySelectorAll('#admin-category-nav button,.admin-editor-switch button')];
+ buttons.forEach(b=>b.disabled=true);$('#admin-npc-target').disabled=true;
+ document.querySelectorAll('#admin-category-nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.adminCategory===group)));
+ document.querySelectorAll('.admin-editor-switch button').forEach(b=>{b.classList.toggle('hidden',b.dataset.adminGroup!==group);b.setAttribute('aria-pressed',String(b===trigger));});
+ $('#admin-npc-selector').classList.toggle('hidden',group!=='npc');$('#admin-current-context').classList.toggle('hidden',group!=='npc');syncAdminNpc();
+ adminPanels.forEach(id=>$('#'+id).classList.add('hidden'));clearAdminRecovery();
+ $('#admin-nav-status').textContent='読み込み中…';
+ const reveal=id=>$('#'+id).classList.remove('hidden');
+ try{
+  if(route==='stats')await dashboardOpen();
+  else if(route==='dialogue-editor'){if(editorNpc()==='pyoro')await pyoroAdminShow('topics');else {await loadPaperTopics();reveal('admin-conversations-panel');}}
+  else if(route==='request-editor'){if(editorNpc()==='pyoro')await pyoroAdminShow('requests');else {await loadAdminRequestEditor();reveal('admin-requests-panel');}}
+  else if(route==='gift-editor'){if(editorNpc()==='pyoro')await pyoroAdminShow('gifts');else {await loadAdminGiftEditor();reveal('admin-gifts-panel');}}
+  else if(route==='pyoro-foods')await pyoroAdminShow('foods');
+  else if(route==='ai-editor'||route==='life'){
+    const life=route==='life';$('#ai-personality-fields').classList.toggle('hidden',life);$('#ai-example-fields').classList.toggle('hidden',life);$('#ai-life-fields').classList.toggle('hidden',!life);$('#ai-test-fields').classList.toggle('hidden',life);$('#ai-profile-save').textContent=life?'生活リズムを保存':'人格設定を保存';$('#admin-ai-panel h2').textContent=life?'生活リズム':'プロフィール・AI人格';await loadAiProfile();reveal('admin-ai-panel');
+  }else if(route==='material-editor'){rateAreas=(await adminApi('/material-rates/areas')).areas;$('#rates-area').replaceChildren(...rateAreas.map(a=>new Option(a.name,a.id)));rateSpotOptions();await loadRates();reveal('admin-material-panel');}
+  else if(route==='sea-editor'){await reloadAdminSea();reveal('admin-sea-panel');}
+  else if(route==='quest-editor'){$('#quest-kind').value='build';$('#cave-editor-view').classList.add('hidden');$('#build-editor-view').classList.remove('hidden');if(!buildEditorDirty)await loadBuildEditor();reveal('admin-quest-panel');}
+  else if(route==='clothing'){await clLoad();reveal('admin-clothing-panel');}
+  else if(route==='recovery'){$('#admin-recovery-confirm').value='';await loadAdminRecoveryResidents();reveal('admin-recovery-panel');}
+  $('#admin-nav-status').textContent='';
+ }catch(e){adminPanels.forEach(id=>$('#'+id).classList.add('hidden'));$('#admin-nav-status').textContent='読み込めませんでした。管理項目を選び直してください。';throw e;}
+ finally{adminNavBusy=false;buttons.forEach(b=>b.disabled=false);$('#admin-npc-target').disabled=false;dashboardControls();}
+};
+document.querySelectorAll('#admin-category-nav button').forEach(b=>b.addEventListener('click',handler(()=>adminNavigate(adminGroupDefaults[b.dataset.adminCategory]))));
+document.querySelectorAll('.admin-editor-switch button').forEach(b=>b.addEventListener('click',handler(()=>adminNavigate(b.id.slice('admin-show-'.length)))));
+$('#admin-npc-target').addEventListener('change',handler(()=>adminNavigate(adminRoute)));
 // v0.20.8.15 Clothing workshop. Images are returned only after a successful attempt.
 let clothBusy=false, clothFilter='all';
 async function openClothingRecipes(){
