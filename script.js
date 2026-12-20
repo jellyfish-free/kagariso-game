@@ -473,7 +473,7 @@ function renderLent(p){
   const strong=document.createElement('strong');strong.textContent=offer.title;
   const desc=document.createElement('p');desc.className='muted tiny';desc.textContent=`${offer.give.name} ×${offer.give.quantity} → ${offer.receive.name} ×${offer.receive.quantity}`;
   const button=document.createElement('button');button.className='secondary small';button.textContent='交換する';button.disabled=lentBusy;
-  button.onclick=handler(async()=>{if(lentBusy)return;showLentLine(lentCurrentProfile,'trade');lentBusy=true;button.disabled=true;try{const res=await api('/lent/trade','POST',{offerId:offer.id,expected:{giveId:offer.give.id,giveQuantity:offer.give.quantity,receiveId:offer.receive.id,receiveQuantity:offer.receive.quantity}});lentBusy=false;renderLent(res.profile);showLentLine(res.profile,'after');}finally{lentBusy=false;button.disabled=false;}});
+  button.onclick=handler(async()=>{if(lentBusy)return;showLentLine(lentCurrentProfile,'trade');lentBusy=true;button.disabled=true;try{const res=await api('/lent/trade','POST',{offerId:offer.id,expected:{giveId:offer.give.id,giveQuantity:offer.give.quantity,receiveId:offer.receive.id,receiveQuantity:offer.receive.quantity}});lentBusy=false;renderLent(res.profile);showLentLine(res.profile,'after');if(res.bonus)toast('粘液を1個受け取りました。');}finally{lentBusy=false;button.disabled=false;}});
   left.append(strong,desc);row.append(left,button);box.append(row);
  }
 }
@@ -587,7 +587,7 @@ function ghRenderShop(p,loadedData=null){
    btn.onclick=handler(async()=>{
     if(lentBusy||!data.canTrade)return;refresh();const quantity=Number(input.value),alternative=Number(sel.value);if(quantity>max())return;
     lentBusy=true;refreshers.forEach(fn=>fn());
-    try{const result=await api('/greenhouse/trade','POST',{recipeId:recipe.id,revision:recipe.revision,alternative,quantity,operationId:crypto.randomUUID()});Object.assign(data,result);toast(`${item.name}を${quantity*recipe.result.quantity}個交換しました。`);}
+    try{const result=await api('/greenhouse/trade','POST',{recipeId:recipe.id,revision:recipe.revision,alternative,quantity,operationId:crypto.randomUUID()});Object.assign(data,result);toast(`${item.name}を${quantity*recipe.result.quantity}個交換しました。`+(result.bonus?' 粘液を1個受け取りました。':''));}
     catch(e){try{Object.assign(data,await api('/greenhouse/shop'));}catch(_){data.canTrade=false;}throw e;}
     finally{lentBusy=false;if(ticket===ghShopRender&&activePage==='moon')ghRenderShop(p,data);}
    });
@@ -980,7 +980,7 @@ async function openMaterialCatalog(){
    category:m.category,description:m.description,kind:'material',source:m.source||'洞窟',found:discovered.has(m.id)}));
  const cans=MATERIALS.filter(m=>m.id.startsWith('GH_CAN_')&&(greenhouseUnlocked||discovered.has(m.id))).map(m=>({...m,kind:'other',source:'商人との交換',description:'繰り返し使えるじょうろ。商人と交換できる。',found:discovered.has(m.id)}));
  const events=(eventData.items||[]).map(e=>({id:e.id,name:e.name,image:e.image,description:e.description,
-   kind:'event',source:e.source||'その他',found:true}));
+   kind:'event',category:e.category,source:e.source||'その他',found:true}));
  // 実際に「受け取った」プレゼントのみ。準備中や未受取は図鑑に出さない。
  const giftDefs=new Map((window.KAGARISO_GIFTS||[]).map(g=>[g.id,g]));
  const giftRecords=new Map((giftData.gifts||[]).filter(g=>Number(g.quantity)>0).map(g=>[g.itemId,g]));
@@ -1060,7 +1060,7 @@ function renderInventoryItems(){
 async function openInventory(from='hall'){
   inventoryReturn=from;
   const {items:serverItems,gifts:ownedGifts=[],cooked:ownedCooked=[]}=await api('/inventory');
-  inventorySortItems=[...serverItems.filter(i=>i.kind==='clothing'&&i.quantity>0),...serverItems.filter(i=>materialById(i.id)).map(i=>({...i,source:materialById(i.id)?.source||'洞窟',description:materialById(i.id)?.description,image:materialById(i.id)?.image,kind:'material'})),...ownedGifts.map(g=>({...g,id:g.itemId,category:'プレゼント',source:g.npcName||'黄色い獣',kind:'gift',rarity:0})),...ownedCooked.map(d=>({...d,id:d.id,source:'料理',kind:'cooked',rarity:0}))]; // 所持素材と受取済み返礼品を統合
+  inventorySortItems=[...serverItems.filter(i=>i.kind==='event'&&i.quantity>0),...serverItems.filter(i=>i.kind==='clothing'&&i.quantity>0),...serverItems.filter(i=>materialById(i.id)).map(i=>({...i,source:materialById(i.id)?.source||'洞窟',description:materialById(i.id)?.description,image:materialById(i.id)?.image,kind:'material'})),...ownedGifts.map(g=>({...g,id:g.itemId,category:'プレゼント',source:g.npcName||'黄色い獣',kind:'gift',rarity:0})),...ownedCooked.map(d=>({...d,id:d.id,source:'料理',kind:'cooked',rarity:0}))]; // 所持素材と受取済み返礼品を統合
   const sourceSelect=$('#inventory-source');const selectedSource=sourceSelect.value;
   const forestReady=Boolean(forestState?.unlocked&&forestState?.seen&&forestState?.eligible);
   const sources=new Set(SOURCE_ORDER);
