@@ -13,25 +13,25 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="神狩荘">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/word-ui.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/cave-map.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/diary.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/notifications.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/material-rates.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/quest-editor.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/mobile-header.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/cave-statistics.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/forest.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/sea.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/cooking.css?v=1.0.15.1">
-  <link rel="stylesheet" href="data/cave-stills.css?v=1.0.15.1">
-  <script src="config.js?v=1.0.15.1" defer></script>
-  <script src="data/materials.js?v=1.0.15.1" defer></script>
-  <script src="data/gifts.js?v=1.0.15.1" defer></script>
-  <script src="data/npcs.js?v=1.0.15.1" defer></script>
-  <script src="data/visuals.js?v=1.0.15.1" defer></script>
-  <script src="data/hall-backgrounds.js?v=1.0.15.1" defer></script>
+  <link rel="stylesheet" href="style.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/word-ui.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/cave-map.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/diary.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/notifications.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/material-rates.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/quest-editor.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/mobile-header.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/cave-statistics.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/forest.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/sea.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/cooking.css?v=1.0.15.2">
+  <link rel="stylesheet" href="data/cave-stills.css?v=1.0.15.2">
+  <script src="config.js?v=1.0.15.2" defer></script>
+  <script src="data/materials.js?v=1.0.15.2" defer></script>
+  <script src="data/gifts.js?v=1.0.15.2" defer></script>
+  <script src="data/npcs.js?v=1.0.15.2" defer></script>
+  <script src="data/visuals.js?v=1.0.15.2" defer></script>
+  <script src="data/hall-backgrounds.js?v=1.0.15.2" defer></script>
   <style>
   /* v0.16.4.10 洞窟スチルの表示を上下まできれいに広げる */
   #cave-story-visual{overflow:hidden;}
@@ -122,11 +122,11 @@
     }
   }
 </style>
-  <script src="data/sea-items.js?v=1.0.15.1" defer></script>
-  <script src="data/greenhouse-data.js?v=1.0.15.1" defer></script>
-  <script src="script.js?v=1.0.15.1&notice=clothing24" defer></script>
-  <script src="data/cooking.js?v=1.0.15.1" defer></script>
-  <script src="data/sea-game.js?v=1.0.15.1" defer></script>
+  <script src="data/sea-items.js?v=1.0.15.2" defer></script>
+  <script src="data/greenhouse-data.js?v=1.0.15.2" defer></script>
+  <script src="script.js?v=1.0.15.2&notice=clothing24" defer></script>
+  <script src="data/cooking.js?v=1.0.15.2" defer></script>
+  <script src="data/sea-game.js?v=1.0.15.2" defer></script>
 <style>
  .admin-npc-selector{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0 18px;}
  .admin-npc-selector select{max-width:260px;min-width:160px;}
@@ -334,6 +334,10 @@
 #gh-catalog{display:block;margin-top:16px;}
 #lent-reward-confirm img{display:block;width:120px;max-width:100%;height:auto;object-fit:contain;margin:12px auto;border-radius:8px;}
 #lent-reward-confirm{text-align:center;}
+#lent-bonus-confirm{text-align:center;width:min(360px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;padding:24px;}
+#lent-bonus-confirm img{display:block;width:176px;max-width:100%;height:auto;max-height:40vh;object-fit:contain;margin:16px auto;border-radius:8px;}
+#lent-bonus-confirm .lent-bonus-quantity{font-size:1.25rem;font-weight:700;margin:12px 0;}
+#lent-bonus-confirm button{width:100%;min-height:44px;margin-top:10px;}
 #lent-seed-reward.hidden{display:none!important;}
 </style>
 <style>
@@ -460,6 +464,13 @@
     <button type="button" class="secondary" id="close-notification-settings">閉じる</button>
   </dialog>
   <dialog id="lent-reward-confirm" class="notification-settings"><img src="images/greenhouse/tane2.webp" alt="不思議な花の種"><p>商人から種を受け取った。</p><button type="button" id="lent-reward-close" class="secondary">閉じる</button></dialog>
+  <dialog id="lent-bonus-confirm" class="notification-settings" aria-labelledby="lent-bonus-title" aria-describedby="lent-bonus-detail">
+    <h2 id="lent-bonus-title">アイテム入手！</h2>
+    <img src="images/materials/LENT_SLIME.webp" alt="粘液" loading="lazy">
+    <p class="lent-bonus-quantity" id="lent-bonus-quantity">粘液 ×1</p>
+    <p id="lent-bonus-detail">商人から粘液を受け取りました。</p>
+    <button type="button" class="primary" id="lent-bonus-close" autofocus>閉じる</button>
+  </dialog>
   <div class="layout">
     <header class="topbar">
       <div class="brand"><span class="brand-mark">✦</span><div><span class="overline">KAGARISO</span><strong>神狩荘</strong></div></div>
@@ -1262,7 +1273,7 @@
     </div>
   </section>
   </main>
-    <footer>神狩荘 · 塀の扉の向こう側 <span>v1.0.15.1</span></footer>
+    <footer>神狩荘 · 塀の扉の向こう側 <span>v1.0.15.2</span></footer>
   </div>
 </body>
 </html>

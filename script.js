@@ -421,6 +421,23 @@ const lentLine=(p,kind)=>{
  return lentRandomLine((p.lines||lentLinePools)[kind][p.mood==='bad'?'bad':'normal']);
 };
 const showLentLine=(p,kind)=>{$('#lent-message').textContent=lentLine(p,kind);$('#lent-message').classList.remove('hidden');};
+// v1.0.15.2: actual D1-confirmed exchange bonus; keep the acquisition visible until dismissed.
+function showLentBonus(result){
+ const bonus=result?.bonus,quantity=Number(bonus?.quantity);
+ if(bonus?.id!=='LENT_SLIME'||!Number.isSafeInteger(quantity)||quantity<1)return false;
+ const message=`粘液を${quantity}個受け取りました。`;
+ if(activePage!=='moon'){toast(message);return true;}
+ const scene=$('#lent-message');
+ if(!scene.textContent.includes(message))scene.textContent+=(scene.textContent?'\n':'')+message;
+ scene.style.whiteSpace='pre-line';scene.classList.remove('hidden');
+ const dialog=$('#lent-bonus-confirm');
+ if(!dialog||typeof dialog.showModal!=='function'){toast(message);return true;}
+ $('#lent-bonus-quantity').textContent=`粘液 ×${quantity}`;
+ $('#lent-bonus-detail').textContent='商人から'+message;
+ if(!dialog.open)dialog.showModal();
+ return true;
+}
+$('#lent-bonus-close')?.addEventListener('click',()=>$('#lent-bonus-confirm').close());
 function renderLent(p){
  lentCurrentProfile=p;
  const image=String(p.image||'').split('/').pop();
@@ -473,7 +490,7 @@ function renderLent(p){
   const strong=document.createElement('strong');strong.textContent=offer.title;
   const desc=document.createElement('p');desc.className='muted tiny';desc.textContent=`${offer.give.name} ×${offer.give.quantity} → ${offer.receive.name} ×${offer.receive.quantity}`;
   const button=document.createElement('button');button.className='secondary small';button.textContent='交換する';button.disabled=lentBusy;
-  button.onclick=handler(async()=>{if(lentBusy)return;showLentLine(lentCurrentProfile,'trade');lentBusy=true;button.disabled=true;try{const res=await api('/lent/trade','POST',{offerId:offer.id,expected:{giveId:offer.give.id,giveQuantity:offer.give.quantity,receiveId:offer.receive.id,receiveQuantity:offer.receive.quantity}});lentBusy=false;renderLent(res.profile);showLentLine(res.profile,'after');if(res.bonus)toast('粘液を1個受け取りました。');}finally{lentBusy=false;button.disabled=false;}});
+  button.onclick=handler(async()=>{if(lentBusy)return;showLentLine(lentCurrentProfile,'trade');lentBusy=true;button.disabled=true;try{const res=await api('/lent/trade','POST',{offerId:offer.id,expected:{giveId:offer.give.id,giveQuantity:offer.give.quantity,receiveId:offer.receive.id,receiveQuantity:offer.receive.quantity}});lentBusy=false;renderLent(res.profile);showLentLine(res.profile,'after');showLentBonus(res);}finally{lentBusy=false;button.disabled=false;}});
   left.append(strong,desc);row.append(left,button);box.append(row);
  }
 }
@@ -492,7 +509,7 @@ $('#lent-can-button').onclick=handler(async()=>{
  const can=lentCurrentProfile.wateringCan;
  if(!lentCanPending||lentCanPending.token!==token){if(!confirm(can.used?'もう一度交換を頼みますか？':'現在のジョウロを別の色に交換しますか？'))return;lentCanPending={token,id:crypto.randomUUID()};}
  lentBusy=true;$('#lent-can-button').disabled=true;
- try{const result=await api('/lent/watering-can','POST',{operationId:lentCanPending.id});lentCanPending=null;lentBusy=false;renderLent(result.profile);$('#lent-message').textContent=result.message;$('#lent-message').style.whiteSpace='pre-line';$('#lent-message').classList.remove('hidden');$('#lent-can-line').textContent=result.message;}
+ try{const result=await api('/lent/watering-can','POST',{operationId:lentCanPending.id});lentCanPending=null;lentBusy=false;renderLent(result.profile);$('#lent-message').textContent=result.message;$('#lent-message').style.whiteSpace='pre-line';$('#lent-message').classList.remove('hidden');$('#lent-can-line').textContent=result.message;showLentBonus(result);}
  finally{lentBusy=false;$('#lent-can-button').disabled=!lentCurrentProfile?.canTrade;}
 });
 // 温室：画面の時計は表示専用。実際の完了判定はWorkerが行う。
@@ -587,7 +604,7 @@ function ghRenderShop(p,loadedData=null){
    btn.onclick=handler(async()=>{
     if(lentBusy||!data.canTrade)return;refresh();const quantity=Number(input.value),alternative=Number(sel.value);if(quantity>max())return;
     lentBusy=true;refreshers.forEach(fn=>fn());
-    try{const result=await api('/greenhouse/trade','POST',{recipeId:recipe.id,revision:recipe.revision,alternative,quantity,operationId:crypto.randomUUID()});Object.assign(data,result);toast(`${item.name}を${quantity*recipe.result.quantity}個交換しました。`+(result.bonus?' 粘液を1個受け取りました。':''));}
+    try{const result=await api('/greenhouse/trade','POST',{recipeId:recipe.id,revision:recipe.revision,alternative,quantity,operationId:crypto.randomUUID()});Object.assign(data,result);toast(`${item.name}を${quantity*recipe.result.quantity}個交換しました。`);showLentBonus(result);}
     catch(e){try{Object.assign(data,await api('/greenhouse/shop'));}catch(_){data.canTrade=false;}throw e;}
     finally{lentBusy=false;if(ticket===ghShopRender&&activePage==='moon')ghRenderShop(p,data);}
    });
